@@ -198,7 +198,7 @@
       ambLoop.push(n, lfo);
     }
     // 가끔 들리는 소리
-    const every = { drip: [0.8, 2.6], bell: [7, 12], echo: [6, 10], chime: [3, 6], drum: [5, 8], paper: [2.5, 5], river: [3, 7] }[kind];
+    const every = { /* drip(구석기 물방울 '띵동' 소리)은 일부러 뺌 */ bell: [7, 12], echo: [6, 10], chime: [3, 6], drum: [5, 8], paper: [2.5, 5], river: [3, 7] }[kind];
     if (every) {
       const tick = () => {
         if (ambKind !== kind) return;
