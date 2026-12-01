@@ -8,6 +8,10 @@
 
 2. 3D: three.js r149 © three.js authors (MIT License) — vendor/three.min.js
 
+3. 배경음악: Suno (https://suno.com) — sounds/bgm-title.mp3, bgm-lobby-dark.mp3, bgm-lobby-bright.mp3, bgm-gallery.mp3, bgm-chase.mp3, bgm-escape.mp3
+   「문 앞에서」(타이틀), 「텅 빈 로비」·「아침의 박물관」(로비), 「숨죽인 전시실」(전시실), 「쫓기는 박자」(도망 전시실), 「안도의 출구」(탈출 결과 화면)는 선생님이 Suno(AI 음악 생성 서비스)의 유료 요금제로 만든 보컬 없는 연주곡입니다.
+   앞뒤를 이어 되풀이되게 다듬고 음량을 낮췄습니다. 사용 범위는 Suno 서비스 약관을 따릅니다. https://suno.com/terms
+
 ==============================================================================
 효과음: Pixabay (sfx/chain1.mp3, chain2.mp3, door_open.mp3)
 ==============================================================================

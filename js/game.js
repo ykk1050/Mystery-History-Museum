@@ -1193,6 +1193,7 @@
     applyEraDecor(e);
     fadeEl.style.background = t.fade;
     document.body.classList.toggle('bright', bright);
+    SFX.setScene(lob ? 'lobby' : 'gallery');
     SFX.setTheme(bright ? 'bright' : 'dark');
     SFX.setAmbience(e ? e.sound : null);
     if (S.docSpeech) setDocVoice();
@@ -1726,6 +1727,7 @@
   function showEnding() {
     S.mode = 'ending';
     SFX.exitBell();
+    SFX.setScene('ending');   // 결과 화면 배경음악
     const firstClear = !cleared;
     cleared = true; store.set('cleared_v2', true);
     const m = curMode(), newKey = m.room != null && !clearedModes.has(m.id);
@@ -1768,13 +1770,14 @@
   let meetPlaying = false;
   function playMeetAgain() {
     if (meetPlaying) return; meetPlaying = true;
+    SFX.setScene('');   // 으스스한 장면 동안 배경음악은 잠시 끔
     const el = $('meetAgain');
     el.classList.remove('out'); el.classList.add('on');
     let ended = false;
     const end = () => {
       if (ended) return; ended = true;
       el.classList.add('out');
-      setTimeout(() => { el.classList.remove('on', 'out'); meetPlaying = false; }, 1250);
+      setTimeout(() => { el.classList.remove('on', 'out'); meetPlaying = false; if (S.mode === 'ending') SFX.setScene('ending'); }, 1250);
     };
     if (settings.sound) {
       meetVoice.currentTime = 0;

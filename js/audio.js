@@ -16,6 +16,7 @@
     master.connect(ac.destination);
     startDrone();
     const k = ambKind; ambKind = null; setAmbience(k);
+    syncBgm();
     loadClips();
   }
 
@@ -127,11 +128,46 @@
   function setTheme(t) {
     theme = t;
     if (!ac) return;
-    const now = ac.currentTime;
-    [[droneGain, t === 'dark' ? 0.5 : 0], [brightGain, t === 'bright' ? 1 : 0]].forEach(([g, v]) => {
+    syncSynth(); syncBgm();
+  }
+  // 합성 배경(낮은 웅웅 소리·밝은 마림바)의 크기: 녹음된 곡이 흐르는 동안에는 낮추거나 끈다
+  function syncSynth() {
+    if (!ac) return;
+    const now = ac.currentTime, live = !!bgmName;
+    [[droneGain, theme === 'dark' ? (live ? 0.12 : 0.5) : 0], [brightGain, theme === 'bright' && !live ? 1 : 0]].forEach(([g, v]) => {
       if (!g) return;
       g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(v, now + 1.5);
     });
+  }
+
+  /* ---------- 장면별 배경음악 (Suno로 만든 연주곡 mp3, 끊김 없이 되풀이) ----------
+     으스스한 로비 → bgm-lobby-dark / 으스스한 전시실 → bgm-gallery / 밝은 박물관(로비·전시실) → bgm-lobby-bright / 탈출 결과 화면 → bgm-escape / 쫓기는 동안 → bgm-chase
+     파일을 못 불러오면 위의 합성 소리가 그대로 나온다. */
+  const BGM_FILES = { 'lobby-dark': 'sounds/bgm-lobby-dark.mp3', 'lobby-bright': 'sounds/bgm-lobby-bright.mp3', 'gallery': 'sounds/bgm-gallery.mp3', 'escape': 'sounds/bgm-escape.mp3', 'chase': 'sounds/bgm-chase.mp3' };
+  const BGM_VOL = { 'lobby-dark': 1, 'lobby-bright': 1, 'gallery': 1, 'escape': 1, 'chase': 1 };
+  let chaseOn = false, sceneKind = '', bgmName = '', bgmWant = '', bgmGain = null, bgmSrc = null;
+  const bgmBufs = {};
+  function loadBgm(name) {
+    if (bgmBufs[name]) return bgmBufs[name];
+    return (bgmBufs[name] = fetch(BGM_FILES[name]).then(r => { if (!r.ok) throw new Error('bgm'); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))));
+  }
+  function setScene(kind) { sceneKind = kind || ''; if (ac) syncBgm(); }
+  function syncBgm() {
+    if (!ac) return;
+    const want = chaseOn ? 'chase' : !sceneKind ? '' : sceneKind === 'ending' ? 'escape' : theme === 'bright' ? 'lobby-bright' : sceneKind === 'lobby' ? 'lobby-dark' : 'gallery';
+    if (want === bgmWant) return;
+    bgmWant = want;
+    // 지금 흐르는 곡은 천천히 줄이고 끈다
+    if (bgmGain) { const g = bgmGain, s = bgmSrc, t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 1.5); setTimeout(() => { try { if (s) s.stop(); } catch (e) {} g.disconnect(); }, 1800); bgmGain = null; bgmSrc = null; }
+    bgmName = ''; syncSynth();
+    if (!want) return;
+    loadBgm(want).then(buf => {
+      if (bgmWant !== want || bgmGain) return;   // 그 사이에 장면이 바뀌었으면 틀지 않음
+      const g = ac.createGain(), t = ac.currentTime; g.gain.value = 0; g.gain.linearRampToValueAtTime(BGM_VOL[want], t + 2.5); g.connect(master);
+      const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(g); s.start();
+      bgmGain = g; bgmSrc = s; bgmName = want; syncSynth();
+    }).catch(() => { delete bgmBufs[want]; });
   }
 
   /* ---------- 시대별 배경 소리 (으스스한 박물관에서만) ----------
@@ -211,22 +247,34 @@
     s.connect(f); f.connect(g); g.connect(dest || master); s.start(t); s.stop(t + dur + 0.2);
   }
   // 타이틀 화면 BGM: 낮은 울림 위로 음이 어긋난 오르골이 느리게 (A 단조)
-  let titleGain = null, titleTimer = 0, titleStep = 0;
+  // 녹음된 곡(sounds/bgm-title.mp3, Suno로 만든 연주곡)을 되풀이해서 재생. 파일을 못 불러오면 아래 합성 소리로 대신함.
+  let titleGain = null, titleTimer = 0, titleStep = 0, titleBuf = null, titleSrc = null;
+  function loadTitleBuf() {
+    if (titleBuf) return Promise.resolve(titleBuf);
+    return fetch('sounds/bgm-title.mp3').then(r => { if (!r.ok) throw new Error('bgm'); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then(buf => (titleBuf = buf));
+  }
   function titleMusic(on) {
     if (!ac) return;
     if (!on) {
       clearInterval(titleTimer); titleTimer = 0;
-      if (titleGain) { const g = titleGain; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(g.gain.value, ac.currentTime); g.gain.linearRampToValueAtTime(0, ac.currentTime + 1.2); setTimeout(() => g.disconnect(), 1500); titleGain = null; }
+      if (titleGain) { const g = titleGain, s = titleSrc; g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(g.gain.value, ac.currentTime); g.gain.linearRampToValueAtTime(0, ac.currentTime + 1.2); setTimeout(() => { try { if (s) s.stop(); } catch (e) {} g.disconnect(); }, 1500); titleGain = null; titleSrc = null; }
       return;
     }
     if (titleGain) return;
     titleGain = ac.createGain(); titleGain.gain.value = 0; titleGain.connect(master);
     titleGain.gain.linearRampToValueAtTime(1, ac.currentTime + 2);
+    const gFile = titleGain;
+    loadTitleBuf().then(buf => {
+      if (titleGain !== gFile) return;          // 그 사이에 타이틀 화면이 끝났으면 틀지 않음
+      const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(gFile); s.start(); titleSrc = s;
+    }).catch(() => { if (titleGain === gFile) titleSynth(gFile); });
+  }
+  function titleSynth(g0) {
     // 메아리
     const dly = ac.createDelay(1.5); dly.delayTime.value = 0.42;
     const fb = ac.createGain(); fb.gain.value = 0.45; const wet = ac.createGain(); wet.gain.value = 0.5;
-    dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(titleGain);
-    const g0 = titleGain;
+    dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(g0);
     // 낮은 울림
     [55, 55.4, 82.4].forEach((f, i) => {
       const o = ac.createOscillator(); o.type = i === 2 ? 'triangle' : 'sawtooth'; o.frequency.value = f;
@@ -315,6 +363,7 @@
   function chaseStart(kind) {
     if (!ac || !enabled) return;
     chaseStop();
+    chaseOn = true; syncBgm();   // 쫓기는 동안은 추격 곡으로
     const out = ac.createGain(); out.gain.value = 0; out.connect(master);
     const nodes = [];
     const noise = (brown, type, freq, q, vol) => {
@@ -342,6 +391,7 @@
   }
   function chaseLevel(v) { if (chaseNodes) chaseNodes.out.gain.setTargetAtTime(Math.max(0, Math.min(1, v)) * 0.9, ac.currentTime, 0.1); }
   function chaseStop() {
+    if (chaseOn) { chaseOn = false; if (ac) syncBgm(); }
     if (!chaseNodes) return;
     const { out, nodes } = chaseNodes; chaseNodes = null;
     out.gain.setTargetAtTime(0, ac.currentTime, 0.15);
@@ -538,5 +588,5 @@
   function suspend() { if (ac && ac.state === 'running') ac.suspend(); stopSpeak(); }
   function resume() { if (ac && ac.state === 'suspended') ac.resume(); }
 
-  window.SFX = { titleMusic, knock, chain, clunk, rattle, chaseStart, chaseLevel, chaseStop, heart, scare, setTheme, setAmbience, init, step, buzz, whoosh, wrong, chime, exitBell, speak, voice, preloadVoice, stopSpeak, setEnabled, setVoice, suspend, resume };
+  window.SFX = { titleMusic, knock, chain, clunk, rattle, chaseStart, chaseLevel, chaseStop, heart, scare, setTheme, setScene, setAmbience, init, step, buzz, whoosh, wrong, chime, exitBell, speak, voice, preloadVoice, stopSpeak, setEnabled, setVoice, suspend, resume };
 })();
