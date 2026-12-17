@@ -26,7 +26,6 @@
   const KEY_NAMES = ['주먹도끼', '빗살무늬 토기', '청동 거울', '비파형 동검', '금동관', '말 탄 무사 모양 토기', '발해 삼채 향로', '연등회 등불', '고려청자'];
   const LX = 300, LX2 = 600, LX3 = 900;   // 로비는 전시실과 멀리 떨어진 곳에 짓는다 (1층, 2층, 3층)
   const lobbyX = () => S.floor === 3 ? LX3 : S.floor === 2 ? LX2 : LX;
-  const STREET_RATE = 0.15;    // 이상 현상이 있을 때 그것이 거리의 소품일 확률
   const modeOf = id => MODES.find(m => m.id === id) || null;
   const curMode = () => modeOf(S.gameMode) || MODES[0];
   const goal = () => curMode().goal;              // 이 수만큼 연속으로 지나면 출구
@@ -1472,13 +1471,13 @@
     });
   }
 
-  // 2층 재현 거리: 진열장 대신 거리를 세우고, 달라진 소품을 놓는다
+  // 2층 재현 거리: 진열장 대신 거리를 세운다
   function applyStreet() {
     if (!streets) return;
     const id = !S.exitRoom && room().street ? room().street : null;
     S.streetId = id;
     museumParts.forEach(m => { m.visible = !id; });
-    streets.show(id, scene, isBright(), S.anomaly && S.anomaly.street || null, id && isLast2() ? S.mixWith : null);
+    streets.show(id, scene, isBright(), id && isLast2() ? S.mixWith : null);
     // 끝나지 않는 거리: 지나온 전시실 수만큼 인형이 따라와 서 있고, 마지막 관문에서는 양옆으로 비켜선다
     if (id && isLast2() && !S.review) {
       const last = S.finalGate || S.finalCalm;
@@ -1498,11 +1497,6 @@
     if (S.forced) { const f = S.forced; S.forced = null; return f; }
     if (S.firstGallery || S.exitRoom) return null;
     if (Math.random() > ANOMALY_RATE) return null;
-    // 재현 거리: 항아리·깃발·등불이 평소와 다른 것 (인형의 움직임은 공포 연출일 뿐 정답이 아니다)
-    if (room().street && Math.random() < STREET_RATE) {
-      const list = window.STREET_ANOMALIES;
-      return Object.assign({ room: S.roomIdx }, list[Math.floor(Math.random() * list.length)]);
-    }
     const all = room().anomalies;
     let pool = all.filter(a => !found.has(a.id));
     if (pool.length === 0) pool = all.slice();
@@ -1658,8 +1652,8 @@
       S.streak++;
       S.wrongStreak[roomIdx] = 0;
       if (had) {
-        const isNew = !!had.street || !found.has(had.id);
-        if (!had.street) { found.add(had.id); store.set('found_v2', Array.from(found)); S.foundThisRun++; }
+        const isNew = !found.has(had.id);
+        found.add(had.id); store.set('found_v2', Array.from(found)); S.foundThisRun++;
         note = { good: true, a: had, isNew, roomName, helped };
       }
     } else {
@@ -1688,7 +1682,7 @@
 
   function showNote(n, done) {
     S.mode = 'note';
-    const factK = n.a && n.a.street ? '재현 거리의 규칙' : '교과서 속 사실';
+    const factK = '교과서 속 사실';
     const card = $('noteCard');
     const back = !n.to ? '처음부터 다시.' : `제 ${n.to} 전시실${n.to === S.checkpoint ? '(중간 저장)' : ''}부터 다시.`;
     let html = n.roomName ? `<div class="k" style="margin-top:0">${n.roomName}</div>` : '';
@@ -1709,7 +1703,7 @@
     } else {
       html += `<h2 class="bad">${isBright() ? '이 전시실은 정상이었어요.' : '…되돌아갈 필요가 없었다.'}</h2>
         <p>이 전시실에는 이상한 전시가 하나도 없었다.<br>교과서 내용과 꼼꼼히 비교해 보면, 다음엔 헷갈리지 않을 것이다.</p>
-        ${n.roomIdx != null && ROOMS[n.roomIdx].street ? '<p>거리의 인형이 움직이거나 눈을 뜨는 것은 이상 현상이 아니다.</p>' : ''}
+        ${n.roomIdx != null && ROOMS[n.roomIdx].street ? '<p>이상 현상은 전시물, 안내판, 해설사의 말에만 있다. 거리의 인형이 움직이는 것은 이상 현상이 아니다.</p>' : ''}
         <p style="margin-top:10px;color:#7a6a4e">${back}</p>`;
     }
     if (!n.good && n.roomIdx != null && (S.wrongStreak[n.roomIdx] || 0) >= REVIEW_AFTER) html += `<button class="btn ghost" id="noteReview" style="margin-top:16px;width:100%">🔍 이 주제의 정상 전시 다시 보기</button>`;
@@ -1977,7 +1971,7 @@
   function stopTalk() { talkQ.length = 0; talkCur = null; clearTimeout(subTimer); hideSubtitle(); SFX.stopSpeak(); }
 
   /* ---------- 도움: 관람 수, 힌트 등불, 해설사의 귀띔, 정상 전시 다시 보기 ---------- */
-  function exhibitName(ex, key) { return key === 'docent' ? '해설사의 말' : key === 'street' ? '거리의 소품 (항아리·깃발·등불)' : ex.title; }
+  function exhibitName(ex, key) { return key === 'docent' ? '해설사의 말' : ex.title; }
   function markViewed(key) {
     if (!key || S.review) return;
     const wasOpen = doorsShouldOpen();
@@ -2009,7 +2003,6 @@
     updateHelpHud();
     const a = S.anomaly;
     if (!a) { showHint('🏮 등불이 아무 곳도 비추지 않는다… 이 전시실에는 이상한 곳이 없는 것 같다.', 5000); return; }
-    if (a.street) { showHint('🏮 등불이 거리의 소품 쪽으로 흔들린다…', 5000); return; }
     const slot = a.target === 'docent' ? 'docent' : room().exhibits[a.target].slot;
     const side = slot === 'docent' ? 'docent' : slot === 'C' ? 'center' : slot[0] === 'R' ? 'right' : 'left';
     S.lampTarget = side;
@@ -2056,7 +2049,7 @@
   function showPick(onPick, onCancel) {
     const ex = room().exhibits;
     const keysInRoom = Object.keys(ex).filter(k => k !== 'docent')
-      .sort((a, b) => SLOT_ORDER.indexOf(ex[a].slot) - SLOT_ORDER.indexOf(ex[b].slot)).concat(['docent']).concat(room().street ? ['street'] : []);
+      .sort((a, b) => SLOT_ORDER.indexOf(ex[a].slot) - SLOT_ORDER.indexOf(ex[b].slot)).concat(['docent']);
     const card = $('noteCard');
     card.innerHTML = `<h2>${isBright() ? '어느 전시물이 이상했나요?' : '…무엇이 이상했지?'}</h2>
       <p style="font-size:15px;color:#6d5a3a">이상하다고 생각한 전시물을 하나 고르세요. 틀리게 고르면 정답으로 인정되지 않습니다.</p>
@@ -3110,14 +3103,13 @@
     streetFx: kind => streets.fire(kind, S.z),   // 2층 공포 연출 바로 보기 (점검용)
     streetPlan: mild => streets.plan(true, !!mild),
     streetDolls: () => streets.get(S.streetId).dolls.map(d => [d.x, d.z, d.s.position.x, d.s.position.z, d.s.material.opacity, d.s.material.rotation]),
-    show(id) { S.anomaly = ALL_ANOMALIES.concat(window.STREET_ANOMALIES).find(a => a.id === id) || null; setupRoom(); },
+    show(id) { S.anomaly = ALL_ANOMALIES.find(a => a.id === id) || null; setupRoom(); },
     goRoom(n) { S.forcedRoom = n; newGallery(); S.anomaly = null; setupRoom(); },
     tick(n) { for (let i = 0; i < (n || 1); i++) frame(last + 16.7); },   // 화면이 가려져도 몇 프레임 진행 (점검용)
     view(n) { room(); Object.keys(room().exhibits).slice(0, n).forEach(markViewed); },
     outro: () => playOutro(showEnding),   // 탈출 영상부터 보기 (점검용)
     ending: () => showEnding(),   // 탈출 화면 바로 보기 (점검용)
     lobby: () => goLobby(null),
-    street: id => { const a = window.STREET_ANOMALIES.find(x => x.street === id); S.anomaly = a ? Object.assign({ room: S.roomIdx }, a) : null; setupRoom(); },
     guidePos: () => Object.assign({}, GUIDE),   // 안내원 자리 (점검용)
     // 전시실별 유령·검은 그림자 모습을 한 장에 (점검용)
     chaseSheet() {

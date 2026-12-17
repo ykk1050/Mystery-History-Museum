@@ -2,7 +2,7 @@
    2층 재현 거리 전시관 (three.js)
    박물관 안에 실물 크기로 꾸민 옛 거리. 복도 구조와 전시물 자리는 1층 전시실과 같고,
    벽 자리에 건물 앞면이, 길가에 인형과 소품이 놓인다.
-   같은 전시관은 언제나 같은 거리이므로 달라진 소품을 알아챌 수 있다.
+   같은 전시관은 언제나 같은 거리이다. 이상 현상은 전시물·안내판·해설사의 말에만 있다.
    ========================================================= */
 (function () {
   const STREETS = {
@@ -211,9 +211,9 @@
     function clearFx() { shadows.forEach(m => { m.visible = false; }); signMesh.visible = false; lineup.forEach(s => { s.visible = false; }); crowd.forEach(s => { s.visible = false; }); }
     return {
       get: id => built[id] || (built[id] = make(id)),
-      // 거리 보이기: street 는 달라진 소품 이름 (없으면 평소 모습)
+      // 거리 보이기 (거리의 소품과 인형은 이상 현상이 아니다: 배운 내용으로 판단할 수 없으므로)
       // mix: 다른 거리의 건물 두 채가 끼어든다 (끝나지 않는 거리 뒷부분)
-      show(id, group, bright, change, mix) {
+      show(id, group, bright, mix) {
         if (cur) cur.g.visible = false;
         cur = null; fx = null; clearFx();
         if (!id) return;
@@ -225,9 +225,8 @@
         const base = bright ? 'soft' : 'closed';
         s.dolls.forEach(d => { d.s.material.map = doll(d.kind, base); d.s.material.needsUpdate = true; d.s.position.x = d.x; d.s.position.z = d.z; d.s.material.color.setHex(bright ? 0xffffff : 0xb8ae9e); d.s.material.rotation = 0; d.s.material.opacity = 1; });
         s.base = base;
-        s.jars.forEach((j, i) => { j.visible = i < 4 || change === 'jars'; });
-        s.flag.position.x = change === 'flag' ? 2.6 : -2.6;
-        s.lanternMat.color.setHex(change === 'lantern' ? 0xff4a3a : (bright ? 0xfff0c8 : 0xffd28a));
+        s.jars.forEach((j, i) => { j.visible = i < 4; });
+        s.lanternMat.color.setHex(bright ? 0xfff0c8 : 0xffd28a);
       },
       // n명의 인형이 길가에 서 있다. aside: 양옆 벽으로 비켜서서 길을 열어 준다 / eyes: 눈 모양
       setCrowd(n, eyes, aside, bright) {
