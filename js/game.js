@@ -2906,7 +2906,9 @@
      처음 볼 때는 건너뛸 수 없고, 두 번째 탈출부터는 아무 조작이나 하면 넘어간다. */
   // 2층 「끝나지 않는 거리」 엔딩 영상 (준비된 성별만, 없으면 바로 결과 화면). 무서운 장면이 없어 순한 맛도 끝까지 본다.
   //   words: [나타나는 초, 사라지는 초, 글, 글씨 가운데 자리(영상 화면 비율), 모양]
-  const OUTRO2 = { male: { src: 'intro/escape2_male.mp4?v=1', words: [[9.5, 10.85, '마지막 한 장은…', [0.53, 0.5], 'ink'], [12.2, 99, '…위층에 있다.', [0.5, 0.84], 'light']] } };
+  const OUTRO2 = {
+    male: { src: 'intro/escape2_male.mp4?v=1', words: [[9.5, 10.85, '마지막 한 장은…', [0.53, 0.5], 'ink'], [12.2, 99, '…위층에 있다.', [0.5, 0.84], 'light']] },
+    female: { src: 'intro/escape2_female.mp4?v=1', words: [[9.65, 10.85, '마지막 한 장은…', [0.71, 0.42], 'ink'], [12.2, 99, '…위층에 있다.', [0.5, 0.84], 'light']] } };
   const outro2 = () => OUTRO2[settings.gender === 'female' ? 'female' : 'male'];
   function playOutro(done) {
     const v = $('outroVideo');
