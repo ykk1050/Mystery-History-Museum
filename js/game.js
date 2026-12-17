@@ -2171,9 +2171,10 @@
     if (BOARD.enabled() && !PREVIEW && !curMode().floor && !BOARD.registered(S.clearKey) && !S.skipRegOk) return askSkipRegister(() => { S.skipRegOk = true; $('lobbyBtn').onclick(); });
     S.skipRegOk = false;
     fadeEl.style.opacity = 1;
-    if (curMode().last) {   // 끝나지 않는 거리 탈출: 2층 로비로, 3층 계단에서 빛이 새어 나온다
+    if (curMode().last) {   // 끝나지 않는 거리 탈출: 2층 로비의 숨은 문 앞으로, 문 너머에서 3층의 빛이 새어 나온다
       goLobby(S.gameMode);
-      setTimeout(() => showHint('3층 계단 쪽에서… 빛이 새어 나온다.', 5000), 900);
+      S.lz += 3.6; S.lx = 2.6; S.yaw = Math.atan2(S.lx, S.lz + 14);   // 책상 옆에서 숨은 문을 바라본다
+      setTimeout(() => showHint('책 뒤의 숨은 문 너머에서… 빛이 새어 나온다.', 5000), 900);
       return;
     }
     if (curMode().room != null) {
@@ -2221,7 +2222,7 @@
       total: [foundIn(window.ANOMALIES), window.ANOMALIES.length]
     };
   }
-  const up3Open = () => isBack() && clearedModes.has('f2mystery');   // 3층 계단은 1층과 2층을 모두 탈출해야 빛이 난다
+  const up3Open = () => isBack() && clearedModes.has('f2mystery');   // 1층과 2층을 모두 탈출하면 숨은 문에서 3층의 빛이 난다
   function lobby2State() {
     return {
       done: ROOMS2.map((r, i) => clearedModes.has('f2era' + i)),
@@ -2336,7 +2337,6 @@
     if (u.lobby === 'sign') return openInspect(lobby.signCanvas(u.idx));
     if (u.lobby === 'door') { if (S.floor !== 2 && keysIn.size < KEY_ART.length) SFX.chain(); return openDoor(); }
     if (u.lobby === 'stair') return showHint('계단으로 걸어 올라가면 2층이에요. 정문 쪽 끝에서 올라가세요', 2800);
-    if (u.lobby === 'up') return showHint(up3Open() ? '계단 위에서 빛이 새어 나온다… 3층은 아직 열리지 않았다' : '🚧 3층 전시실은 아직 공사 중이에요', 2600);
     if (u.lobby === 'down') return showHint(`계단으로 걸어 들어가면 ${S.floor - 1}층으로 내려갑니다`, 2600);
     if (u.lobby === 'entrance') return SFX.chain(), showHint(isBright() ? '정문은 지금 닫혀 있어요. 통로로 들어가 전시실을 둘러보세요!' : isBack() ? '분명히 나갔던 문인데… 다시 잠겨 있다.' : '문이 굳게 잠겨 있다… 돌아갈 수 없다.', 3000);
   }
@@ -2365,11 +2365,11 @@
     }
     S.touchCool = Math.max(0, (S.touchCool || 0) - dt);
     S.chainCool = Math.max(0, (S.chainCool || 0) - dt);
-    if (r.touch && r.touch !== 'stair' && r.touch !== 'up' && r.touch !== 'secret' && input && !S.chainCool) { S.chainCool = 1.5; SFX.chain(); }
+    if (r.touch && r.touch !== 'stair' && r.touch !== 'secret' && input && !S.chainCool) { S.chainCool = 1.5; SFX.chain(); }
     if (r.touch && input && !S.touchCool) {
       S.touchCool = 3;
       showHint(r.touch === 'secret' ? (bookFull() ? '“돌아온 사람에게만 열린다.” 1층 미스터리 전시실을 먼저 탈출하세요' : `벽에 문 모양의 자국이 있다… 기록 ${pagesIn.size} / 8 (책상의 책을 눌러 보세요)`)
-        : r.touch === 'up' ? (up3Open() ? '계단 위에서 빛이 새어 나온다… 3층은 아직 열리지 않았다' : '🚧 3층 전시실은 아직 공사 중이에요') : r.touch === 'stair' ? '2층 계단의 옆면이에요. 정문 쪽 끝에서 올라가세요'
+        : r.touch === 'stair' ? '2층 계단의 옆면이에요. 정문 쪽 끝에서 올라가세요'
         : r.touch === 'entrance' ? (isBright() ? '정문은 쇠사슬로 잠겨 있어요. 통로로 들어가 전시실을 둘러보세요!' : isBack() ? '분명히 나갔던 문인데… 다시 잠겨 있다.' : '쇠사슬이 철컹거린다… 돌아갈 수 없다.')
         : `🗝 쇠사슬로 잠긴 문… 열쇠 조각 ${keysIn.size} / 9 (문을 눌러 보세요)`, 2600);
     }
@@ -2509,8 +2509,9 @@
     const p = P(), f2 = S.floor === 2, full = p.used.size >= p.n, open = f2 ? lastOpen() : full;
     if (f2) {
       $('doorTitle').textContent = open ? '📖 끝나지 않는 거리' : '📖 기록관의 책';
-      $('doorMsg').innerHTML = open
-        ? '책의 마지막 장에 길이 그려졌다. 2층의 모든 거리가 무작위로 나오는 <b>제16 전시실</b>까지 이어진다…'
+      $('doorMsg').innerHTML = open && up3Open()
+        ? '숨은 문 너머에서 빛이 새어 나온다. <b>3층</b>으로 이어지는 길이지만, 아직 열리지 않았다…<br>「끝나지 않는 거리」는 다시 걸을 수 있다.'
+        : open ? '책의 마지막 장에 길이 그려졌다. 2층의 모든 거리가 무작위로 나오는 <b>제16 전시실</b>까지 이어진다…'
         : full ? '여덟 쪽이 모두 채워지자 빈 종이에 글씨가 떠올랐다.<br><b>“이 문은 박물관을 나갔다가 돌아온 사람에게만 열린다.”</b><br>1층 미스터리 전시실을 먼저 탈출하세요. 끼운 기록은 그대로 남아 있어요.'
         : (isBack() ? '책상 위 쪽지: “돌아왔구나. 네가 들고 나간 책 때문에 기록이 지워지고 있어.”'
                 : '책상 위 쪽지: “네가 가진 책에서 기록이 지워지고 있어. 여덟 거리에서 되찾아 줘.”')

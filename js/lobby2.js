@@ -1,14 +1,14 @@
 /* =========================================================
    2층 로비 (three.js) — 1층 로비와 같은 구조
    - 8개 통로: 걸어 들어가면 그 재현 거리 전시관으로 (서쪽 벽 → 북쪽 벽 → 동쪽 벽, 시대 순)
-   - 남쪽 벽: 1층으로 내려가는 계단, 이상 현상 기록장, 공사 중인 3층 계단
+   - 남쪽 벽: 1층으로 내려가는 계단, 이상 현상 기록장 (3층은 북쪽 벽의 숨은 문으로 이어진다)
    좌표: 로비 안쪽 기준 (x: 서 -16 ~ 동 16, z: 북 -14 ~ 남 14)
    ========================================================= */
 (function () {
   const W2 = 16, D2 = 14, HL = 7;
   const DOOR_W = 2.4, DOOR_H = 3.4, TUN = 3.2, R = 0.35;
   const SHORT = ['조선의 건국', '유교 질서', '세종', '주변 나라', '경제 변화', '달라진 사회', '서민 문화', '개항'];
-  const DOWN = { x: -9, w: 3.2 }, UP = { x: 9, w: 3.2 };
+  const DOWN = { x: -9, w: 3.2 };
   const cnv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const roomName = (r) => r.name;
   // 기록관의 책: 왼쪽·오른쪽 면에 네 자리씩 (윗줄 1~4, 아랫줄 5~8)
@@ -16,7 +16,7 @@
 
   function build(env) {
     const { THREE, tex, ART, ROOMS, X0 } = env;
-    const F = env.floor || 2, F2 = F === 2;           // 3층은 같은 구조에 책상·숨은 문·위층 계단만 없다
+    const F = env.floor || 2, F2 = F === 2;           // 3층은 같은 구조에 책상·숨은 문만 없다
     const SHORT_ = env.short || SHORT;
     const FONT = ART.FONT, SANS = ART.SANS;
     const group = new THREE.Group(); group.position.set(X0, 0, 0);
@@ -133,14 +133,14 @@
         const [la, lb] = P(p.cx + p.nx * 2.8, p.cz + p.nz * 2.2);
         x.fillStyle = '#1f2d2a'; x.fillText(`${p.i + 1} ${SHORT_[p.i]}`, la, lb);
       });
-      const [d0, d1] = P(DOWN.x, D2 - 1.4), [u0, u1] = P(UP.x, D2 - 1.4), [b0, b1] = P(0, D2 - 1.4), [c0, c1] = P(0, 0);
+      const [d0, d1] = P(DOWN.x, D2 - 1.4), [b0, b1] = P(0, D2 - 1.4), [c0, c1] = P(0, 0);
       const [k0, k1] = P(0, -D2 + 3.2); if (F2) x.fillText(st.open ? '📖 기록관 책상 · 열린 문' : '📖 기록관 책상', k0, k1 + 26);
-      x.fillText(`▼ ${F - 1}층 계단`, d0, d1); if (F2) x.fillText(st.upOpen ? '▲ 3층 (준비 중)' : '🚧 3층 (공사 중)', u0, u1); x.fillText('📜 기록장', b0, b1); x.fillText('★ 지금 보는 안내도', c0, c1);
+      x.fillText(`▼ ${F - 1}층 계단`, d0, d1); x.fillText('📜 기록장', b0, b1); x.fillText('★ 지금 보는 안내도', c0, c1);
       x.font = `500 24px ${SANS}`; x.fillStyle = '#44544f'; x.fillText(F2 ? '통로로 걸어 들어가면 재현 거리 전시관으로 이동합니다.' : '통로로 걸어 들어가면 그 전시관으로 이동합니다.', W / 2, H - 50);
       mapT.needsUpdate = true;
     }
 
-    /* 남쪽 벽: 기록장, 내려가는 계단, 3층 공사 중 */
+    /* 남쪽 벽: 기록장, 내려가는 계단 */
     const boardC = cnv(1024, 560), boardT = tex(boardC);
     const board = plane(5.0, 2.74, new THREE.MeshBasicMaterial({ map: boardT }), 0, 2.4, D2 - 0.13, Math.PI);
     board.userData.lobby = 'board'; pickables.push(board);
@@ -172,21 +172,7 @@
     for (let i = 0; i < 4; i++) box(DOWN.w, 0.08, 0.32, stepMat, DOWN.x, 0.6 - i * 0.18, D2 - 0.05);
     const downSign = plane(2.4, 0.94, stairSign(`▼ ${F - 1}층`, '내려가는 계단', '#8fb8ac'), DOWN.x, 4.0, D2 - 0.06, Math.PI);
     downSign.userData.lobby = 'down'; pickables.push(downSign);
-    // 3층 계단: 공사 중 (올라갈 수 없음)
     const nBefore = group.children.length, pBefore = pickables.length, cBefore = circles.length;
-    const stripeC = cnv(256, 64), sx = stripeC.getContext('2d');
-    sx.fillStyle = '#f2c230'; sx.fillRect(0, 0, 256, 64); sx.fillStyle = '#1a1a1a';
-    for (let k = -64; k < 256; k += 48) { sx.beginPath(); sx.moveTo(k, 64); sx.lineTo(k + 24, 64); sx.lineTo(k + 88, 0); sx.lineTo(k + 64, 0); sx.fill(); }
-    const stripeMat = new THREE.MeshLambertMaterial({ map: tex(stripeC), side: THREE.DoubleSide });
-    for (let i = 0; i < 6; i++) { const h = (i + 1) * 0.5; box(UP.w, h, 0.4, stepMat, UP.x, h / 2, D2 - 0.2 - (5 - i) * 0.4); }
-    [0.6, 1.1].forEach(y => { const b = plane(UP.w + 0.2, 0.3, stripeMat, UP.x, y, D2 - 2.7, Math.PI); b.userData.lobby = 'up'; pickables.push(b); });
-    const upSign = plane(2.4, 0.94, stairSign('🚧 공사 중', '3층 전시실은 준비 중입니다', '#f2c230'), UP.x, 4.0, D2 - 0.06, Math.PI);
-    upSign.userData.lobby = 'up'; pickables.push(upSign);
-    const rects = [{ x0: UP.x - UP.w / 2 - 0.1, x1: UP.x + UP.w / 2 + 0.1, z0: D2 - 2.75, z1: D2, kind: 'up' }];
-    const stripes = pickables.filter(p => p.userData.lobby === 'up' && p !== upSign);
-    const upLight = plane(UP.w - 0.4, 2.6, new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.0, depthWrite: false }), UP.x, 4.4, D2 - 0.05, Math.PI);
-    const upOpenMat = stairSign('▲ 3층', '계단 위에서 빛이 새어 나온다', '#ffe2a0'), upClosedMat = upSign.material;
-
     /* 북쪽 벽 가운데: 기록관 책상과 기록책, 그 뒤 벽에 숨은 문 (기록 8쪽을 모두 끼우면 열린다) */
     const DESK = { x: 0, z: -D2 + 3.2 };
     const deskMat = new THREE.MeshLambertMaterial({ color: 0x4a3120 });
@@ -200,6 +186,9 @@
     const secretC = cnv(512, 640), secretT = tex(secretC);
     const secret = plane(2.4, 3.0, new THREE.MeshBasicMaterial({ map: secretT, transparent: true }), 0, 1.5, -D2 + 0.04, 0);
     secret.userData.lobby = 'door'; pickables.push(secret);
+    const glowC = cnv(256, 320), gx = glowC.getContext('2d'), gg = gx.createRadialGradient(128, 170, 8, 128, 170, 150);
+    gg.addColorStop(0, 'rgba(255,240,200,0.9)'); gg.addColorStop(1, 'rgba(255,240,200,0)'); gx.fillStyle = gg; gx.fillRect(0, 0, 256, 320);
+    const doorLight = plane(4.6, 5.0, new THREE.MeshBasicMaterial({ map: tex(glowC), transparent: true, opacity: 0, depthWrite: false }), 0, 1.7, -D2 + 0.07, 0);
     // 책 그림: 책상 위의 책과 눌렀을 때 뜨는 창이 이 그림 하나를 같이 쓴다
     function drawBook(st, bright) {
       const x = bookC.getContext('2d'), W = BOOK.W, H = BOOK.H;
@@ -231,8 +220,9 @@
       const x = secretC.getContext('2d'); x.clearRect(0, 0, 512, 640);
       if (st.open) {
         const g = x.createRadialGradient(256, 380, 10, 256, 380, 340); g.addColorStop(0, '#6a5a2a'); g.addColorStop(0.4, '#1c1608'); g.addColorStop(1, '#000');
-        x.fillStyle = g; x.fillRect(0, 0, 512, 640);
-        x.fillStyle = '#f0d890'; x.textAlign = 'center'; x.font = `700 46px ${FONT}`; x.fillText('끝나지 않는 거리', 256, 90);
+        if (st.upOpen) { const l = x.createLinearGradient(0, 0, 512, 0); l.addColorStop(0, '#8a6f35'); l.addColorStop(0.5, '#fff3cf'); l.addColorStop(1, '#8a6f35'); x.fillStyle = l; } else x.fillStyle = g;
+        x.fillRect(0, 0, 512, 640);
+        x.fillStyle = st.upOpen ? '#4a3210' : '#f0d890'; x.textAlign = 'center'; x.font = `700 46px ${FONT}`; x.fillText('끝나지 않는 거리', 256, 90);
       } else {
         x.strokeStyle = bright ? 'rgba(80,100,90,0.45)' : 'rgba(150,170,160,0.35)'; x.lineWidth = 5; x.setLineDash([16, 12]);
         x.strokeRect(20, 20, 472, 600); x.setLineDash([]);
@@ -244,9 +234,9 @@
       secretT.needsUpdate = true;
     }
 
-    if (!F2) {   // 3층: 위층 계단과 기록관 책상·숨은 문을 치운다
+    if (!F2) {   // 3층: 기록관 책상·숨은 문을 치운다
       group.children.slice(nBefore).forEach(m => { m.visible = false; });
-      pickables.splice(pBefore); circles.splice(cBefore); rects.length = 0;
+      pickables.splice(pBefore); circles.splice(cBefore);
     }
 
     /* 분위기 / 상태 */
@@ -268,10 +258,8 @@
       drawMap(st, bright); drawBoard(st, bright);
       if (!F2) return;
       drawBook(st, bright); drawSecret(st, bright);
-      // 끝나지 않는 거리를 탈출하면 3층 계단의 가림막이 쓰러지고 빛이 새어 나온다 (3층은 아직 열리지 않음)
-      stripes.forEach(p => { p.visible = !st.upOpen; });
-      upSign.material = st.upOpen ? upOpenMat : upClosedMat;
-      upLight.material.opacity = st.upOpen ? (bright ? 0.35 : 0.55) : 0;
+      // 끝나지 않는 거리를 탈출하면 숨은 문에서 3층의 빛이 새어 나온다 (3층은 아직 열리지 않음)
+      doorLight.material.opacity = st.upOpen ? (bright ? 0.5 : 0.4) : 0;
     }
 
     function collide(x, z) {
@@ -288,13 +276,6 @@
       if (z >= D2 - R - 0.02 && Math.abs(x - DOWN.x) < DOWN.w / 2) enter = 'down';
       if (F2 && z <= -D2 + R + 0.05 && Math.abs(x) < 1.0) { if (last && last.open) enter = 'mystery'; else touch = 'secret'; }
       circles.forEach(c => { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + R; if (d < m && d > 1e-4) { x = c.x + dx / d * m; z = c.z + dz / d * m; } });
-      rects.forEach(r => {
-        const x0 = r.x0 - R, x1 = r.x1 + R, z0 = r.z0 - R, z1 = r.z1 + R;
-        if (x > x0 && x < x1 && z > z0 && z < z1) {
-          const opts = [[x - x0, () => { x = x0; }], [x1 - x, () => { x = x1; }], [z - z0, () => { z = z0; }]];
-          opts.sort((a, b) => a[0] - b[0])[0][1](); touch = r.kind;
-        }
-      });
       return { x, z, enter, touch };
     }
     function spawn(which) {
@@ -302,8 +283,8 @@
         const p = passages[which];
         return { x: p.cx + p.nx * 2.2, z: p.cz + p.nz * 2.2, yaw: Math.atan2(-p.nx, -p.nz) };
       }
-      if (which === 'up') return { x: UP.x, z: D2 - 3.8, yaw: 0 };   // 위층에서 내려오면 위층 계단 앞
-      if (which === 'mystery') return { x: 0, z: -D2 + 1.6, yaw: Math.PI };
+      if (which === 'mystery' || which === 'up')   // 마지막 방이나 위층에서 나오면 숨은 문 앞
+        return { x: 0, z: -D2 + 1.6, yaw: Math.PI };
       return { x: DOWN.x + 2.5, z: D2 - 2.4, yaw: 0 };   // 내려가는 계단 옆 (뒷걸음해도 바로 내려가지 않는 자리)
     }
     return { group, pickables, setTheme, refresh, update() {}, collide, spawn, setBoard() {}, signCanvas: i => signs[i].c, mapCanvas: () => mapC, bookCanvas: () => bookC };
