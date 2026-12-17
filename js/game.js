@@ -1630,8 +1630,8 @@
     }
     if (S.exitRoom && dir === 'forward') {
       S.mode = 'trans'; SFX.whoosh(); stopTalk();
-      // 최고 난이도 미스터리 전시실은 결과 화면 전에 탈출 영상
-      fadeTo(1, 900).then(() => curMode().room == null && !curMode().floor ? playOutro(showEnding) : showEnding());
+      // 최고 난이도 미스터리 전시실(1층)과 끝나지 않는 거리(2층)는 결과 화면 전에 탈출 영상
+      fadeTo(1, 900).then(() => (curMode().last ? outro2() : curMode().room == null && !curMode().floor) ? playOutro(showEnding) : showEnding());
       return;
     }
     if (dir === 'back' && !S.exitRoom) {
@@ -2904,23 +2904,29 @@
      남학생 intro/escape_male.mp4, 여학생 intro/escape_female.mp4.
      밝은 박물관이거나 '순한 맛'이면 무서운 장면 전까지만: 남학생 6.8초(창가의 괴물 전), 여학생 6.3초(건물 밖 창문 장면까지, 안쪽 장면으로 바뀌기 전).
      처음 볼 때는 건너뛸 수 없고, 두 번째 탈출부터는 아무 조작이나 하면 넘어간다. */
+  // 2층 「끝나지 않는 거리」 엔딩 영상 (준비된 성별만, 없으면 바로 결과 화면). 무서운 장면이 없어 순한 맛도 끝까지 본다.
+  //   words: [나타나는 초, 사라지는 초, 글, 글씨 가운데 자리(영상 화면 비율), 모양]
+  const OUTRO2 = { male: { src: 'intro/escape2_male.mp4?v=1', words: [[9.5, 10.85, '마지막 한 장은…', [0.53, 0.5], 'ink'], [12.2, 99, '…위층에 있다.', [0.5, 0.84], 'light']] } };
+  const outro2 = () => OUTRO2[settings.gender === 'female' ? 'female' : 'male'];
   function playOutro(done) {
     const v = $('outroVideo');
     const female = settings.gender === 'female';
-    const seen = store.get('outroSeen', false);
-    const limit = (isBright() || settings.mild) ? (female ? 6.3 : 6.8) : 0;
+    const two = curMode().last ? outro2() : null, seenKey = two ? 'outroSeen2' : 'outroSeen';
+    const seen = store.get(seenKey, false);
+    const limit = !two && (isBright() || settings.mild) ? (female ? 6.3 : 6.8) : 0;
     showScreen(null); $('hud').classList.remove('on'); closeBag();
     SFX.suspend();   // 게임 배경음은 잠시 멈춤
     flowOn('outro');
     $('outroHint').style.display = seen ? 'block' : 'none';
     $('outroUnmute').style.display = 'none';
     v.style.transition = 'none'; v.style.opacity = 1;
-    v.src = 'intro/escape_' + (female ? 'female' : 'male') + '.mp4?v=1';
+    const word = $('outroWord'); word.className = ''; let shown = null;
+    v.src = two ? two.src : 'intro/escape_' + (female ? 'female' : 'male') + '.mp4?v=1';
     v.currentTime = 0; v.muted = !settings.sound;
     let finished = false, cutting = false, watch = 0;
     const finish = () => {
       if (finished) return; finished = true;
-      store.set('outroSeen', true);
+      store.set(seenKey, true); word.className = '';
       v.pause(); v.ontimeupdate = v.onended = null; clearInterval(watch);
       removeEventListener('keydown', input, true); $('outro').removeEventListener('click', input, true);
       flowOn(null); SFX.resume();
@@ -2929,6 +2935,18 @@
     // 순한 맛: 정해진 초에서 영상을 멈추고 서서히 어둡게 한 뒤 넘어간다
     // (timeupdate는 0.25초까지 늦게 오기도 해서 30ms마다 직접 확인 → 다음 장면이 한 프레임도 나오지 않게)
     const check = () => {
+      if (two) {
+        const w = two.words.find(x => v.currentTime >= x[0] && v.currentTime < x[1]) || null;
+        if (w !== shown) {
+          shown = w;
+          if (w) {
+            word.textContent = w[2];
+            word.style.left = `calc(50% + ${w[3][0] - 0.5} * min(100vw, 177.78vh))`;
+            word.style.top = `calc(50% + ${w[3][1] - 0.5} * min(100vh, 56.25vw))`;
+            word.className = 'on ' + w[4];
+          } else word.classList.remove('on');
+        }
+      }
       if (limit && !cutting && v.currentTime >= limit) {
         cutting = true; v.pause();
         v.style.transition = 'opacity 0.6s'; v.style.opacity = 0;
@@ -2936,8 +2954,8 @@
       }
     };
     v.ontimeupdate = check;
-    if (limit) watch = setInterval(check, 30);
-    v.onended = () => setTimeout(finish, 300);
+    if (limit || two) watch = setInterval(check, 30);
+    v.onended = () => setTimeout(finish, two ? 1600 : 300);   // 2층은 마지막 글씨를 잠시 더 보여 준다
     const input = e => {
       e.preventDefault();
       if (v.muted && settings.sound && $('outroUnmute').style.display !== 'none') {
@@ -3093,6 +3111,7 @@
     goRoom(n) { S.forcedRoom = n; newGallery(); S.anomaly = null; setupRoom(); },
     tick(n) { for (let i = 0; i < (n || 1); i++) frame(last + 16.7); },   // 화면이 가려져도 몇 프레임 진행 (점검용)
     view(n) { room(); Object.keys(room().exhibits).slice(0, n).forEach(markViewed); },
+    outro: () => playOutro(showEnding),   // 탈출 영상부터 보기 (점검용)
     ending: () => showEnding(),   // 탈출 화면 바로 보기 (점검용)
     lobby: () => goLobby(null),
     street: id => { const a = window.STREET_ANOMALIES.find(x => x.street === id); S.anomaly = a ? Object.assign({ room: S.roomIdx }, a) : null; setupRoom(); },
