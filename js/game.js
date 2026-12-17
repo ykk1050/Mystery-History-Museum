@@ -26,7 +26,7 @@
   const KEY_NAMES = ['주먹도끼', '빗살무늬 토기', '청동 거울', '비파형 동검', '금동관', '말 탄 무사 모양 토기', '발해 삼채 향로', '연등회 등불', '고려청자'];
   const LX = 300, LX2 = 600, LX3 = 900;   // 로비는 전시실과 멀리 떨어진 곳에 짓는다 (1층, 2층, 3층)
   const lobbyX = () => S.floor === 3 ? LX3 : S.floor === 2 ? LX2 : LX;
-  const STREET_RATE = 0.25;    // 이상 현상이 있을 때 그것이 거리의 소품·인형일 확률
+  const STREET_RATE = 0.15;    // 이상 현상이 있을 때 그것이 거리의 소품일 확률
   const modeOf = id => MODES.find(m => m.id === id) || null;
   const curMode = () => modeOf(S.gameMode) || MODES[0];
   const goal = () => curMode().goal;              // 이 수만큼 연속으로 지나면 출구
@@ -1472,7 +1472,7 @@
     });
   }
 
-  // 2층 재현 거리: 진열장 대신 거리를 세우고, 달라진 소품·인형을 놓는다
+  // 2층 재현 거리: 진열장 대신 거리를 세우고, 달라진 소품을 놓는다
   function applyStreet() {
     if (!streets) return;
     const id = !S.exitRoom && room().street ? room().street : null;
@@ -1498,9 +1498,9 @@
     if (S.forced) { const f = S.forced; S.forced = null; return f; }
     if (S.firstGallery || S.exitRoom) return null;
     if (Math.random() > ANOMALY_RATE) return null;
-    // 재현 거리: 소품은 누구나, 인형이 움직인 것은 으스스한 박물관에서 순한 맛이 꺼져 있고 깜짝 효과가 켜져 있을 때만
+    // 재현 거리: 항아리·깃발·등불이 평소와 다른 것 (인형의 움직임은 공포 연출일 뿐 정답이 아니다)
     if (room().street && Math.random() < STREET_RATE) {
-      const list = window.STREET_ANOMALIES.filter(a => !a.scary || scaryChase());
+      const list = window.STREET_ANOMALIES;
       return Object.assign({ room: S.roomIdx }, list[Math.floor(Math.random() * list.length)]);
     }
     const all = room().anomalies;
@@ -1709,6 +1709,7 @@
     } else {
       html += `<h2 class="bad">${isBright() ? '이 전시실은 정상이었어요.' : '…되돌아갈 필요가 없었다.'}</h2>
         <p>이 전시실에는 이상한 전시가 하나도 없었다.<br>교과서 내용과 꼼꼼히 비교해 보면, 다음엔 헷갈리지 않을 것이다.</p>
+        ${n.roomIdx != null && ROOMS[n.roomIdx].street ? '<p>거리의 인형이 움직이거나 눈을 뜨는 것은 이상 현상이 아니다.</p>' : ''}
         <p style="margin-top:10px;color:#7a6a4e">${back}</p>`;
     }
     if (!n.good && n.roomIdx != null && (S.wrongStreak[n.roomIdx] || 0) >= REVIEW_AFTER) html += `<button class="btn ghost" id="noteReview" style="margin-top:16px;width:100%">🔍 이 주제의 정상 전시 다시 보기</button>`;
@@ -1976,7 +1977,7 @@
   function stopTalk() { talkQ.length = 0; talkCur = null; clearTimeout(subTimer); hideSubtitle(); SFX.stopSpeak(); }
 
   /* ---------- 도움: 관람 수, 힌트 등불, 해설사의 귀띔, 정상 전시 다시 보기 ---------- */
-  function exhibitName(ex, key) { return key === 'docent' ? '해설사의 말' : key === 'street' ? '거리의 인형·소품' : ex.title; }
+  function exhibitName(ex, key) { return key === 'docent' ? '해설사의 말' : key === 'street' ? '거리의 소품 (항아리·깃발·등불)' : ex.title; }
   function markViewed(key) {
     if (!key || S.review) return;
     const wasOpen = doorsShouldOpen();
@@ -2008,7 +2009,7 @@
     updateHelpHud();
     const a = S.anomaly;
     if (!a) { showHint('🏮 등불이 아무 곳도 비추지 않는다… 이 전시실에는 이상한 곳이 없는 것 같다.', 5000); return; }
-    if (a.street) { showHint('🏮 등불이 거리의 인형과 소품 쪽으로 흔들린다…', 5000); return; }
+    if (a.street) { showHint('🏮 등불이 거리의 소품 쪽으로 흔들린다…', 5000); return; }
     const slot = a.target === 'docent' ? 'docent' : room().exhibits[a.target].slot;
     const side = slot === 'docent' ? 'docent' : slot === 'C' ? 'center' : slot[0] === 'R' ? 'right' : 'left';
     S.lampTarget = side;

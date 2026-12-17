@@ -2854,15 +2854,12 @@
   });
   window.ROOMS2 = ROOMS2;
 
-  // 거리의 소품·인형이 달라지는 이상 현상 (기록장에는 세지 않는다)
-  //   scary: 으스스한 박물관에서 순한 맛과 깜짝 효과 설정을 따르는 것
-  const R = '재현 거리의 인형과 소품은 언제나 같은 자리에 같은 모습으로 있다.';
+  // 거리의 소품이 달라지는 이상 현상 (기록장에는 세지 않는다)
+  //   인형은 넣지 않는다: 정상 전시실에서도 공포 연출로 움직이거나 눈을 떠서 구별할 수 없다
+  const R = '재현 거리의 소품(항아리, 깃발, 등불)은 언제나 같은 자리에 같은 모습으로 있다. 인형이 움직이는 것은 이상 현상이 아니다.';
   window.STREET_ANOMALIES = [
     { id: 'street.jars', street: 'jars', target: 'street', patch: {}, wrong: '장독대의 항아리 수가 평소보다 많았다.', right: R },
     { id: 'street.flag', street: 'flag', target: 'street', patch: {}, wrong: '거리에 걸린 깃발이 반대쪽으로 걸려 있었다.', right: R },
-    { id: 'street.lantern', street: 'lantern', target: 'street', patch: {}, wrong: '거리의 등불 색이 평소와 달랐다.', right: R },
-    { id: 'street.stare', street: 'stare', scary: true, target: 'street', patch: {}, wrong: '눈을 감고 있던 인형이 눈을 뜨고 있었다.', right: R },
-    { id: 'street.extra', street: 'extra', scary: true, target: 'street', patch: {}, wrong: '거리에 인형이 한 명 더 서 있었다.', right: R },
-    { id: 'street.near', street: 'near', scary: true, target: 'street', patch: {}, wrong: '인형이 길 가운데로 다가와 서 있었다.', right: R }
+    { id: 'street.lantern', street: 'lantern', target: 'street', patch: {}, wrong: '거리의 등불 색이 평소와 달랐다.', right: R }
   ];
 })();
