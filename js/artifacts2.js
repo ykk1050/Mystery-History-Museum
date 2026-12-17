@@ -63,7 +63,7 @@
   window.PEOPLE = { draw: person, LOOK };
 
   Object.assign(window.ARTIFACTS, {
-    person(c, cx, cy, s, v, ex) { person(c, cx, cy + s * 0.46, s * 0.92, ex.fig, 'open'); },
+    person(c, cx, cy, s, v, ex) { person(c, cx, cy + s * 0.46, s * 0.92, v.fig || ex.fig, 'open'); },
     seoulmap(c, cx, cy, s) {
       const r = s * 0.42;
       rect(c, cx - r * 1.1, cy - r, r * 2.2, r * 2, '#d8c9a2');
