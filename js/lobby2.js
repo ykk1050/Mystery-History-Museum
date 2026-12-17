@@ -11,6 +11,8 @@
   const DOWN = { x: -9, w: 3.2 }, UP = { x: 9, w: 3.2 };
   const cnv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const roomName = (r) => r.name;
+  // 기록관의 책: 왼쪽·오른쪽 면에 네 자리씩 (윗줄 1~4, 아랫줄 5~8)
+  const BOOK = { W: 1024, H: 680, slot: i => ({ x: [76, 294, 566, 784][i % 4], y: i < 4 ? 52 : 342, w: 164, h: 205 }) };
 
   function build(env) {
     const { THREE, tex, ART, ROOMS, X0 } = env;
@@ -189,7 +191,7 @@
     const DESK = { x: 0, z: -D2 + 3.2 };
     const deskMat = new THREE.MeshLambertMaterial({ color: 0x4a3120 });
     box(2.4, 0.9, 1.1, deskMat, DESK.x, 0.45, DESK.z);
-    const bookC = cnv(512, 340), bookT = tex(bookC);
+    const bookC = cnv(BOOK.W, BOOK.H), bookT = tex(bookC);
     const book = plane(1.5, 1.0, new THREE.MeshBasicMaterial({ map: bookT }), DESK.x, 0.98, DESK.z + 0.05, 0);
     book.rotation.order = 'YXZ'; book.rotation.x = -1.2; book.userData.lobby = 'door'; pickables.push(book);
     const deskHit = box(2.5, 1.0, 1.2, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }), DESK.x, 0.5, DESK.z);
@@ -198,16 +200,30 @@
     const secretC = cnv(512, 640), secretT = tex(secretC);
     const secret = plane(2.4, 3.0, new THREE.MeshBasicMaterial({ map: secretT, transparent: true }), 0, 1.5, -D2 + 0.04, 0);
     secret.userData.lobby = 'door'; pickables.push(secret);
+    // 책 그림: 책상 위의 책과 눌렀을 때 뜨는 창이 이 그림 하나를 같이 쓴다
     function drawBook(st, bright) {
-      const x = bookC.getContext('2d');
-      x.fillStyle = '#5a3a22'; x.fillRect(0, 0, 512, 340);
-      x.fillStyle = bright ? '#f3e9cf' : '#d9cba6'; x.fillRect(16, 14, 236, 312); x.fillRect(260, 14, 236, 312);
-      x.fillStyle = '#3a2614'; x.fillRect(250, 10, 12, 320);
+      const x = bookC.getContext('2d'), W = BOOK.W, H = BOOK.H;
+      x.fillStyle = '#5a3a22'; x.fillRect(0, 0, W, H);
+      x.strokeStyle = '#8a6238'; x.lineWidth = 4; x.strokeRect(10, 10, W - 20, H - 20);
+      [[30, 504], [520, 994]].forEach(([a, b], side) => {
+        x.fillStyle = bright ? '#e0d2ae' : '#bfae86'; x.fillRect(a - 6, 34, b - a + 12, H - 58);   // 겹친 종이
+        x.fillStyle = bright ? '#f3e9cf' : '#d9cba6'; x.fillRect(a, 26, b - a, H - 58);
+        const g = side ? x.createLinearGradient(a, 0, a + 70, 0) : x.createLinearGradient(b, 0, b - 70, 0);   // 가운데 접힌 그늘
+        g.addColorStop(0, 'rgba(60,38,20,0.45)'); g.addColorStop(1, 'rgba(60,38,20,0)');
+        x.fillStyle = g; x.fillRect(a, 26, b - a, H - 58);
+      });
+      x.fillStyle = '#3a2614'; x.fillRect(504, 22, 16, H - 46);
+      x.textAlign = 'center'; x.textBaseline = 'alphabetic';
       for (let i = 0; i < 8; i++) {
-        const px = 34 + (i % 4) * 116 + (i > 3 ? 0 : 0) + (i % 4 > 1 ? 18 : 0), py = i < 4 ? 40 : 186;
-        x.fillStyle = st.pages.has(i) ? '#b08848' : 'rgba(90,70,40,0.18)';
-        x.fillRect(px, py, 82, 112);
-        x.strokeStyle = '#6a5232'; x.lineWidth = 2; x.setLineDash(st.pages.has(i) ? [] : [6, 5]); x.strokeRect(px, py, 82, 112); x.setLineDash([]);
+        const q = BOOK.slot(i), has = st.pages.has(i);
+        if (has) env.drawPage(x, i, q.x, q.y, q.w, q.h);
+        else {
+          x.fillStyle = 'rgba(90,70,40,0.14)'; x.fillRect(q.x, q.y, q.w, q.h);
+          x.strokeStyle = '#6a5232'; x.lineWidth = 3; x.setLineDash([12, 9]); x.strokeRect(q.x, q.y, q.w, q.h); x.setLineDash([]);
+          x.fillStyle = 'rgba(90,70,40,0.55)'; x.font = `700 64px ${FONT}`; x.fillText('?', q.x + q.w / 2, q.y + q.h / 2 + 22);
+        }
+        x.fillStyle = has ? '#3a2614' : 'rgba(58,38,20,0.62)'; x.font = `700 25px ${FONT}`;
+        x.fillText(has ? env.pageName(i) : SHORT[i], q.x + q.w / 2, q.y + q.h + 38, 208);
       }
       bookT.needsUpdate = true;
     }
@@ -221,7 +237,8 @@
         x.strokeStyle = bright ? 'rgba(80,100,90,0.45)' : 'rgba(150,170,160,0.35)'; x.lineWidth = 5; x.setLineDash([16, 12]);
         x.strokeRect(20, 20, 472, 600); x.setLineDash([]);
         x.fillStyle = bright ? 'rgba(60,80,70,0.55)' : 'rgba(170,190,180,0.5)'; x.textAlign = 'center'; x.font = `700 40px ${FONT}`;
-        x.fillText('지워진 기록을', 256, 290); x.fillText('되찾아라', 256, 344);
+        if (st.full) { x.fillText('돌아온 사람에게만', 256, 290); x.fillText('열린다', 256, 344); }   // 기록은 다 모았지만 1층을 아직 탈출하지 못함
+        else { x.fillText('지워진 기록을', 256, 290); x.fillText('되찾아라', 256, 344); }
         x.font = `700 34px ${SANS}`; x.fillText(`${st.pages.size} / 8`, 256, 420);
       }
       secretT.needsUpdate = true;
@@ -285,10 +302,11 @@
         const p = passages[which];
         return { x: p.cx + p.nx * 2.2, z: p.cz + p.nz * 2.2, yaw: Math.atan2(-p.nx, -p.nz) };
       }
+      if (which === 'up') return { x: UP.x, z: D2 - 3.8, yaw: 0 };   // 위층에서 내려오면 위층 계단 앞
       if (which === 'mystery') return { x: 0, z: -D2 + 1.6, yaw: Math.PI };
-      return { x: DOWN.x, z: D2 - 2.2, yaw: 0 };
+      return { x: DOWN.x + 2.5, z: D2 - 2.4, yaw: 0 };   // 내려가는 계단 옆 (뒷걸음해도 바로 내려가지 않는 자리)
     }
-    return { group, pickables, setTheme, refresh, update() {}, collide, spawn, setBoard() {}, signCanvas: i => signs[i].c, mapCanvas: () => mapC };
+    return { group, pickables, setTheme, refresh, update() {}, collide, spawn, setBoard() {}, signCanvas: i => signs[i].c, mapCanvas: () => mapC, bookCanvas: () => bookC };
   }
-  window.LOBBY2 = { build };
+  window.LOBBY2 = { build, BOOK };
 })();

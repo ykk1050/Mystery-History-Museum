@@ -1,7 +1,7 @@
 /* =========================================================
    박물관 로비 (three.js)
    - 9개 통로: 걸어 들어가면 그 시대 전시실로 (서쪽 벽 → 북쪽 벽 → 동쪽 벽, 시대 순)
-   - 2층 계단: 공사 중 (올라갈 수 없음)
+   - 2층 계단: 서쪽 끝에서 걸어 올라간다
    - 이상 현상 기록장 게시판, 로비 안내도
    - 동남쪽 구석(계단 뒤): 최고 난이도 미스터리 전시실 입구 — 열쇠 조각 9개를 끼우면 열린다
    좌표: 로비 안쪽 기준 (x: 서 -16 ~ 동 16, z: 북 -14 ~ 남 14). group은 전시실과 멀리 떨어진 곳에 둔다.
@@ -243,12 +243,12 @@
         const [la, lb] = P(p.cx + p.nx * 2.6, p.cz + p.nz * 2.6);
         x.fillStyle = '#2d241a'; x.fillText(`${p.i + 1} ${SHORT[p.i]}`, la, lb);
       });
-      // 계단 (공사 중)
+      // 2층 계단
       const [s0, s1] = P(2.6, 11.2), [s2, s3] = P(11.4, 14);
-      x.fillStyle = '#d8b04a'; x.fillRect(s0, s1, s2 - s0, s3 - s1);
+      x.fillStyle = '#cbbd9c'; x.fillRect(s0, s1, s2 - s0, s3 - s1);
       x.strokeStyle = '#2d241a'; x.lineWidth = 3;
-      for (let k = s0; k < s2; k += 16) { x.beginPath(); x.moveTo(k, s1); x.lineTo(k + 12, s3); x.stroke(); }
-      x.fillStyle = '#2d241a'; x.fillText('🚧 2층 계단 (공사 중)', (s0 + s2) / 2, s1 - 22);
+      for (let k = s0; k < s2; k += 16) { x.beginPath(); x.moveTo(k, s1); x.lineTo(k, s3); x.stroke(); }
+      x.fillStyle = '#2d241a'; x.fillText('▶ 2층 올라가는 계단', (s0 + s2) / 2, s1 - 22);
       // 기록장 게시판, 정문, 가운데 안내도
       const [b0, b1] = P(-8, 13.4); x.fillText('📜 이상 현상 기록장', b0, b1 - 20);
       const [e0, e1] = P(0, 14); x.fillText('정문', e0, e1 + 22);
@@ -324,7 +324,7 @@
     const boardLamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }));
     boardLamp.scale.set(6, 3, 1); boardLamp.position.set(-8, 4.3, D2 - 0.3); group.add(boardLamp);
 
-    /* ---------- 2층 계단 (공사 중) ---------- */
+    /* ---------- 2층 계단: 서쪽 끝(x 1.9)에서 동쪽으로 걸어 올라간다 ---------- */
     const rects = [{ x0: 1.9, x1: 11.6, z0: 11.0, z1: D2, kind: 'stair' }];
     const stepMat = new THREE.MeshLambertMaterial({ color: 0x7d7465 });
     for (let i = 0; i < 12; i++) {
@@ -333,32 +333,23 @@
       st.userData.lobby = 'stair'; pickables.push(st);
     }
     box(1.8, 3.6, 2.6, stepMat, 10.5, 1.8, 12.6);
-    // 2층 입구: 판자로 막아 둠
+    // 2층 입구: 위층에서 새어 나오는 빛
     plane(2.2, 2.8, new THREE.MeshBasicMaterial({ color: 0x050403 }), 10.5, 5.0, D2 - 0.04, Math.PI);
+    const upGlow = plane(1.9, 2.6, new THREE.MeshBasicMaterial({ color: 0xffdf9a, transparent: true, opacity: 0.35, depthWrite: false }), 10.5, 4.95, D2 - 0.06, Math.PI);
+    // 쓰러진 판자 (예전에 계단을 막고 있던 것, 부딪히지 않음)
     const plankMat = new THREE.MeshLambertMaterial({ color: 0x8a6a40 });
-    [[0.5, 0.3], [-0.45, -0.3], [0, 0]].forEach(([r, dy]) => { const pl = box(2.6, 0.22, 0.06, plankMat, 10.5, 5.0 + dy, D2 - 0.12); pl.rotation.z = r; });
-    // 노랑·검정 줄무늬 가림막과 안내판
-    const stripeC = cnv(256, 64), sx2 = stripeC.getContext('2d');
-    sx2.fillStyle = '#f2c230'; sx2.fillRect(0, 0, 256, 64); sx2.fillStyle = '#1a1a1a';
-    for (let k = -64; k < 256; k += 48) { sx2.beginPath(); sx2.moveTo(k, 64); sx2.lineTo(k + 24, 64); sx2.lineTo(k + 88, 0); sx2.lineTo(k + 64, 0); sx2.fill(); }
-    const stripeMat = new THREE.MeshLambertMaterial({ map: tex(stripeC), side: THREE.DoubleSide });
-    [0.55, 1.05].forEach(y => { const b = plane(2.9, 0.3, stripeMat, 2.15, y, 12.5, -Math.PI / 2); b.userData.lobby = 'stair'; pickables.push(b); });
-    [11.2, 13.8].forEach(z => box(0.08, 1.2, 0.08, trimMat, 2.15, 0.6, z));
-    const consC = cnv(512, 400), cx = consC.getContext('2d');
-    cx.fillStyle = '#f2c230'; cx.fillRect(0, 0, 512, 400);
-    cx.fillStyle = '#1a1a1a'; cx.fillRect(16, 16, 480, 368); cx.fillStyle = '#f2c230'; cx.fillRect(28, 28, 456, 344);
-    cx.fillStyle = '#1a1a1a'; cx.textAlign = 'center'; cx.font = `700 92px ${SANS}`; cx.fillText('🚧 공사 중', 256, 140);
-    cx.font = `700 40px ${SANS}`; cx.fillText('2층 전시실은', 256, 220); cx.fillText('아직 준비 중입니다', 256, 272);
-    cx.font = `700 26px ${SANS}`; cx.fillText('UNDER CONSTRUCTION', 256, 340);
-    const consT = tex(consC);
-    const cons = plane(1.3, 1.02, new THREE.MeshLambertMaterial({ map: consT }), 2.0, 1.9, 10.6, ryOf(-0.6, -0.8));
-    cons.userData.lobby = 'stair'; pickables.push(cons);
+    [[4.6, 10.75, 0.12], [5.3, 10.6, -0.25]].forEach(([px, pz, r]) => { const pl = box(2.4, 0.05, 0.2, plankMat, px, 0.04, pz); pl.rotation.y = r; });
+    // 안내판
+    const upC = cnv(512, 400), cx = upC.getContext('2d');
+    cx.fillStyle = '#8fb8ac'; cx.fillRect(0, 0, 512, 400); cx.fillStyle = '#14201c'; cx.fillRect(16, 16, 480, 368);
+    cx.fillStyle = '#d6efe6'; cx.textAlign = 'center'; cx.font = `700 92px ${SANS}`; cx.fillText('▲ 2층', 256, 140);
+    cx.font = `700 42px ${SANS}`; cx.fillText('재현 거리 전시관', 256, 224); cx.font = `500 36px ${SANS}`; cx.fillText('조선의 건국 ~ 개항', 256, 282);
+    cx.font = `500 30px ${SANS}`; cx.fillText('계단으로 걸어 올라가세요', 256, 344);
+    const upT = tex(upC);
+    const upSign = plane(1.3, 1.02, new THREE.MeshBasicMaterial({ map: upT }), 2.0, 1.9, 10.6, ryOf(-0.6, -0.8));
+    upSign.userData.lobby = 'stair'; pickables.push(upSign);
     box(0.06, 1.4, 0.06, trimMat, 2.0, 0.7, 10.62);
-    const cons2 = plane(1.3, 1.02, new THREE.MeshBasicMaterial({ map: consT }), 10.5, 5.0, D2 - 0.2, Math.PI);   // 판자에 못 박아 둔 안내판
-    cons2.userData.lobby = 'stair'; pickables.push(cons2);
-    const coneMat = new THREE.MeshLambertMaterial({ color: 0xf07a20 });
-    [[1.4, 11.3], [1.4, 13.2], [3.2, 10.6]].forEach(([x, z]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 12), coneMat); c.position.set(x, 0.3, z); group.add(c); });
-    circles.push({ x: 2.0, z: 10.6, r: 0.5 }, { x: 1.4, z: 11.3, r: 0.35 }, { x: 3.2, z: 10.6, r: 0.35 });
+    circles.push({ x: 2.0, z: 10.6, r: 0.4 });
 
     /* ---------- 미스터리 전시실 입구 (동남쪽 구석, 계단 뒤) ---------- */
     const mysRy = ryOf(MYS.nx, MYS.nz);
@@ -548,10 +539,11 @@
       const pulse = 0.5 + 0.5 * Math.sin(t * (last && last.open ? 2.2 : 1.1));
       mysLight.intensity = (bright ? 0.35 : 0.6) + pulse * (bright ? 0.2 : 0.7);
       mysGlow.material.opacity = (bright ? 0.12 : 0.25) + pulse * 0.25;
+      upGlow.material.opacity = (bright ? 0.5 : 0.28) + 0.08 * Math.sin(t * 1.7);
     }
 
     /* ---------- 충돌·통로 들어가기 ---------- */
-    // 결과: { x, z, enter: 통로 번호 | 'mystery' | null, touch: 'stair' | 'mysteryLocked' | null }
+    // 결과: { x, z, y: 계단 높이, enter: 통로 번호 | 'mystery' | 'up' | null, touch: 'stair' | 'mysteryLocked' | null }
     function collide(x, z) {
       for (const p of passages) {
         const lat = (x - p.cx) * p.tx + (z - p.cz) * p.tz;
@@ -561,6 +553,10 @@
           const d = Math.min(dep, TUN - 0.6);
           return { x: p.cx + p.tx * l - p.nx * d, z: p.cz + p.tz * l - p.nz * d, enter: d > 1.0 ? p.i : null };
         }
+      }
+      // 2층 계단: 서쪽 끝으로 들어와 걸어 올라가면 2층으로 (옆면으로는 들어올 수 없다)
+      if (x > 1.9 - R && x < 9.6 && z > 11.2) {
+        return { x, z: Math.max(11.7, Math.min(D2 - R - 0.1, z)), y: Math.max(0, (x - 2.5) * 0.5), enter: x > 5.4 ? 'up' : null, touch: null };
       }
       let touch = null, enter = null;
       x = Math.max(-W2 + R, Math.min(W2 - R, x));
@@ -592,6 +588,7 @@
     // 처음 들어올 때는 정문 앞, 전시실에서 돌아오면 그 통로 앞에 선다 (방 안쪽을 바라봄)
     function spawn(which) {
       const face = (nx, nz) => Math.atan2(-nx, -nz);
+      if (which === 'up') return { x: 0.6, z: 12.4, yaw: 0 };   // 2층에서 내려오면 계단 앞 (뒷걸음해도 계단으로 들어가지 않는 방향)
       if (which === 'mystery') return { x: MYS.x + MYS.nx * 2.4, z: MYS.z + MYS.nz * 2.4, yaw: face(MYS.nx, MYS.nz) };
       if (typeof which === 'number' && passages[which]) {
         const p = passages[which];

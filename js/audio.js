@@ -467,6 +467,12 @@
     o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + 0.35);
   }
 
+  // 위층에서 들리는 책장 넘기는 소리
+  function pages() {
+    if (!ac || !enabled) return;
+    const t = ac.currentTime;
+    [0, 0.55, 0.95, 1.6].forEach((d, i) => { noiseHit(t + d, 0.16, 'bandpass', 2600 + i * 300, 0.8, 0.3); noiseHit(t + d + 0.11, 0.1, 'bandpass', 4200, 1, 0.2); });
+  }
   function whoosh() {
     if (!ac || !enabled) return;
     const t = ac.currentTime;
@@ -592,5 +598,5 @@
   function suspend() { if (ac && ac.state === 'running') ac.suspend(); stopSpeak(); }
   function resume() { if (ac && ac.state === 'suspended') ac.resume(); }
 
-  window.SFX = { titleMusic, knock, chain, clunk, rattle, chaseStart, chaseLevel, chaseStop, heart, scare, setTheme, setScene, setAmbience, init, step, buzz, whoosh, wrong, chime, exitBell, speak, voice, preloadVoice, stopSpeak, setEnabled, setVoice, suspend, resume };
+  window.SFX = { titleMusic, knock, chain, clunk, rattle, chaseStart, chaseLevel, chaseStop, heart, scare, setTheme, setScene, setAmbience, init, step, buzz, whoosh, pages, wrong, chime, exitBell, speak, voice, preloadVoice, stopSpeak, setEnabled, setVoice, suspend, resume };
 })();

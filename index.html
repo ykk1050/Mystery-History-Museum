@@ -378,6 +378,25 @@
   .hole { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(0,0,0,0.2); }
   .hole img { width: 92%; height: 92%; object-fit: contain; pointer-events: none; }
   .hole span { position: absolute; bottom: 2px; left: 0; right: 0; font-size: 10px; color: #b8a888; font-family: var(--sans); pointer-events: none; }
+  /* 2층 기록관의 책: 나무 책상 위에 쪽지와 펼친 책 */
+  #doorPop .book { width: min(720px, 100%); background: linear-gradient(180deg, #5b3d27, #3f2919); border-color: #7a5636; }
+  #doorPop .book .pop-q { color: #f3e3c0; margin-bottom: 14px; }
+  #doorPop .book .door-msg { background: #f3e9cf; color: #3a2c1a; margin: 0 auto 14px; padding: 10px 16px; width: fit-content; max-width: 100%; box-shadow: 0 3px 8px rgba(0,0,0,0.45); transform: rotate(-0.4deg); word-break: keep-all; }
+  #doorPop .book .door-board { display: block; position: relative; padding: 0; width: min(100%, 78vh); min-width: min(100%, 420px); background: none; border: 0; border-radius: 4px; box-shadow: 0 8px 18px rgba(0,0,0,0.55); }
+  #doorPop .book .book-img { display: block; width: 100%; border-radius: 4px; pointer-events: none; }
+  #doorPop .book .hole { position: absolute; aspect-ratio: auto; background: none; border-radius: 0; }
+  #doorPop .book .door-tray-head { color: #f3e3c0; } #doorPop .book .door-tray-head small, #doorPop .book .door-tray .empty { color: #d8c39a; }
+  #doorPop .book .door-tray { border-color: #a5804f; background: rgba(0,0,0,0.18); }
+  #doorPop .book .kcell.piece { background: #e9dcbc; border-color: #8a6a3a; } #doorPop .book .kcell.piece small { color: #4a3822; }
+  #doorPop .book .btn.ghost { color: #f3e3c0; border-color: #c9a877; }
+  @media (min-width: 900px) and (max-height: 860px) {   /* 가로 화면: 책 오른쪽에 가방을 두어 한눈에 보이게 */
+    #doorPop .book { width: min(940px, 100%); display: grid; grid-template-columns: 1fr 230px; grid-template-rows: auto auto auto 1fr auto; column-gap: 18px; align-items: start; }
+    #doorPop .book .pop-q, #doorPop .book .door-msg { grid-column: 1 / -1; }
+    #doorPop .book .door-board { grid-column: 1; grid-row: 3 / 6; width: min(100%, 88vh); margin-bottom: 0; }
+    #doorPop .book .door-tray-head { grid-column: 2; grid-row: 3; } #doorPop .book .door-tray-head small { display: block; }
+    #doorPop .book .door-tray { grid-column: 2; grid-row: 4; grid-template-columns: repeat(3, 1fr); align-self: stretch; align-content: start; }
+    #doorPop .book .row { grid-column: 2; grid-row: 5; }
+  }
   .hole.hot { outline: 2px dashed var(--gold); }
   .hole.bad { animation: holeBad 0.4s; }
   @keyframes holeBad { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
@@ -614,7 +633,7 @@
   <div class="pop-card rules-card">
     <h1>미스터리 역사 박물관</h1>
     <div class="en">MYSTERY HISTORY MUSEUM</div>
-    <div class="rules">
+    <div class="rules" id="rulesText">
       당신은 끝없이 이어지는 박물관 전시실에 갇히고 말았습니다.<br>
       <b>이상한 전시</b>를 하나도 놓치지 마세요.<br>
       이상한 전시를 발견하면 <b>즉시 되돌아가세요.</b><br>
@@ -625,8 +644,8 @@
     </div>
     <button class="btn" id="rulesOk">확인</button>
     <div class="controls" id="controlsInfo"></div>
-    <div class="unit">초등학교 5학년 사회 2학기 1단원<br>「유적과 유물로 살펴본 옛 사람들의 생활」 복습 게임 · 소리를 켜고 플레이하세요</div>
-    <div class="credit">Created by gamtudyssam using AI · 0.092 · <a href="credits.html" target="_blank" rel="noopener" style="color:inherit">출처와 라이선스</a></div>
+    <div class="unit" id="rulesUnit">초등학교 5학년 사회 2학기 1단원<br>「유적과 유물로 살펴본 옛 사람들의 생활」 복습 게임 · 소리를 켜고 플레이하세요</div>
+    <div class="credit">Created by gamtudyssam using AI · 0.093 · <a href="credits.html" target="_blank" rel="noopener" style="color:inherit">출처와 라이선스</a></div>
     <div class="credit">음성: Supertonic 3 © Supertone Inc. (OpenRAIL-M) · <a href="THIRD-PARTY-NOTICES.txt" target="_blank" style="color:inherit">고지문</a></div>
   </div>
 </div>
@@ -657,7 +676,7 @@
     <h2 class="pop-q" id="doorTitle">??? 전시실</h2>
     <p class="door-msg" id="doorMsg"></p>
     <div class="door-board" id="doorBoard"></div>
-    <div class="door-tray-head">🎒 가방 속 열쇠 조각 <small>(홈에 맞게 끌어다 끼우세요)</small></div>
+    <div class="door-tray-head" id="doorTrayHead">🎒 가방 속 열쇠 조각 <small>(홈에 맞게 끌어다 끼우세요)</small></div>
     <div class="door-tray" id="doorTray"></div>
     <div class="row">
       <button class="btn" id="doorEnter" style="display:none">🗝 입장하기</button>
@@ -787,20 +806,20 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="js/config.js?v=0.10.9"></script>
-<script src="js/data.js?v=0.10.9"></script>
-<script src="js/data2.js?v=0.10.9"></script>
-<script src="js/data3.js?v=0.10.9"></script>
-<script src="js/nickwords.js?v=0.10.9"></script>
-<script src="js/eras.js?v=0.10.9"></script>
-<script src="js/artifacts.js?v=0.10.9"></script>
-<script src="js/artifacts2.js?v=0.10.9"></script>
-<script src="js/art.js?v=0.10.9"></script>
-<script src="js/audio.js?v=0.10.9"></script>
-<script src="js/lobby.js?v=0.10.9"></script>
-<script src="js/lobby2.js?v=0.10.9"></script>
-<script src="js/street.js?v=0.10.9"></script>
-<script src="js/board.js?v=0.10.9"></script>
-<script src="js/game.js?v=0.10.9"></script>
+<script src="js/config.js?v=0.11.0"></script>
+<script src="js/data.js?v=0.11.0"></script>
+<script src="js/data2.js?v=0.11.0"></script>
+<script src="js/data3.js?v=0.11.0"></script>
+<script src="js/nickwords.js?v=0.11.0"></script>
+<script src="js/eras.js?v=0.11.0"></script>
+<script src="js/artifacts.js?v=0.11.0"></script>
+<script src="js/artifacts2.js?v=0.11.0"></script>
+<script src="js/art.js?v=0.11.0"></script>
+<script src="js/audio.js?v=0.11.0"></script>
+<script src="js/lobby.js?v=0.11.0"></script>
+<script src="js/lobby2.js?v=0.11.0"></script>
+<script src="js/street.js?v=0.11.0"></script>
+<script src="js/board.js?v=0.11.0"></script>
+<script src="js/game.js?v=0.11.0"></script>
 </body>
 </html>

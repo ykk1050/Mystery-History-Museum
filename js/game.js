@@ -41,9 +41,10 @@
   const CX = -1.95, CZ = -27;  // 가운데 모형 자리
 
   /* ---------- 저장 (실패해도 게임은 동작) ---------- */
+  const PREVIEW = /[?&]ending=[12]/.test(location.search);   // 엔딩 시험 주소: 이 기기의 기록을 건드리지 않는다
   const store = {
     get(k, d) { try { const v = localStorage.getItem('mhm_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('mhm_' + k, JSON.stringify(v)); } catch (e) {} }
+    set(k, v) { if (PREVIEW) return; try { localStorage.setItem('mhm_' + k, JSON.stringify(v)); } catch (e) {} }
   };
   // 지금 게임에 있는 이상 현상만 센다 (내용을 바꾸어 없어진 이상 현상의 기록은 버림)
   const found = new Set(store.get('found_v2', []).filter(id => ALL_ANOMALIES.some(a => a.id === id)));
@@ -56,6 +57,10 @@
   // 2층: 재현 거리 전시관을 탈출하면 기록 한 쪽 → 기록관 책상의 책에 끼운다 (8쪽을 모두 끼우면 끝나지 않는 거리가 열린다)
   const pagesIn = new Set(store.get('pagesIn', []));
   const hasPage = i => clearedModes.has('f2era' + i);
+  // 1층 미스터리 전시실을 탈출한 학생(=돌아온 학생): 2층 인트로를 보고 2층에서 시작하고, 2층 마지막 방이 열린다
+  const isBack = () => clearedModes.has('mystery');
+  const bookFull = () => pagesIn.size >= ROOMS2.length;
+  const lastOpen = () => bookFull() && isBack();
   const PAGE_ART = ['gatehouse', 'samgang', 'sundial', 'fourmap', 'coin', 'clock', 'talnori', 'cathedral'];
   const PAGE_NAMES = ['한양의 기록', '유교 질서의 기록', '세종의 기록', '주변 나라의 기록', '장시의 기록', '실학의 기록', '서민 문화의 기록', '개항의 기록'];
   const settings = Object.assign({ sound: true, voice: true, low: false, invertX: false, invertY: false, scares: true, theme: null, gender: null, mild: null }, store.get('settings', {}));
@@ -1594,7 +1599,7 @@
     if (!p || typeof p.streak !== 'number' || !ROOMS[p.roomIdx]) return null;
     return p;
   }
-  function clearProgress(mode) { try { localStorage.removeItem('mhm_progress_' + (mode || S.gameMode)); } catch (e) {} }
+  function clearProgress(mode) { if (PREVIEW) return; try { localStorage.removeItem('mhm_progress_' + (mode || S.gameMode)); } catch (e) {} }
   window.addEventListener('pagehide', () => { if (S.started && S.mode !== 'ending') saveProgress(); });
 
   /* ---------- 화면 전환 ---------- */
@@ -1750,11 +1755,11 @@
     $('hud').classList.remove('on');
     closeBag();
     // 아직 탈출하지 못한 전시실이 남아 있으면 마지막으로 한 번 더 놀라게 한다
-    const scare = !isBright() && !settings.mild && !list2F && MODES.some(x => !clearedModes.has(x.id));   // 2층에서는 나오지 않는다
+    const scare = !isBright() && !settings.mild && !list2F && MODES.some(x => x.floor !== 3 && !clearedModes.has(x.id));   // 2층에서는 나오지 않는다
     if (scare) setTimeout(() => { if (S.mode === 'ending') playMeetAgain(); }, 2600);
     // 정복자 명단에 이름 올리기 (탈출할 때마다 한 번)
     S.clearKey = m.id + ':' + Date.now();
-    const canReg = BOARD.enabled() && !list2F;   // 2층 명단은 아직 없다
+    const canReg = BOARD.enabled() && !list2F && !PREVIEW;   // 2층 명단은 아직 없다
     $('nickBtn').style.display = canReg ? '' : 'none';
     $('nickBtn').textContent = m.room == null ? '탈출자 명단에 올리기' : '정복자 명단에 올리기';
     if (canReg) setTimeout(() => { if (S.mode === 'ending') BOARD.openRegister(m.id, S.clearKey); }, scare ? 8200 : 1500);
@@ -2083,10 +2088,13 @@
   $('quitBtn').onclick = backToLobby;
   $('recordClose').onclick = () => { showScreen(null); S.mode = 'play'; };
   $('recordReset').onclick = () => {
-    if (!confirm('발견한 이상 현상 기록과 탈출 기록, 열쇠 조각을 모두 지울까요?')) return;
-    found.clear(); cleared = false; store.set('found_v2', []); store.set('cleared_v2', false);
-    clearedModes.clear(); store.set('clearedModes', []);
-    keysIn.clear(); store.set('keysIn', []);
+    const f = S.floor, list = [window.ANOMALIES, window.ANOMALIES2, window.ANOMALIES3][f - 1];
+    if (!confirm(`${f}층에서 발견한 이상 현상 기록과 탈출 기록${f === 1 ? ', 열쇠 조각을' : f === 2 ? ', 되찾은 기록을' : '을'} 모두 지울까요?\n다른 층의 기록은 지워지지 않아요.`)) return;
+    list.forEach(a => found.delete(a.id)); store.set('found_v2', [...found]);
+    MODES.filter(m => (m.floor || 1) === f).forEach(m => clearedModes.delete(m.id)); store.set('clearedModes', [...clearedModes]);
+    cleared = clearedModes.size > 0; store.set('cleared_v2', cleared);
+    if (f === 1) { keysIn.clear(); store.set('keysIn', []); }
+    if (f === 2) { pagesIn.clear(); store.set('pagesIn', []); }
     lobbyRefresh();
     openRecord();
   };
@@ -2160,7 +2168,7 @@
     $('skipRegNo').onclick = () => { if (!needCheck()) return; close(); BOARD.openRegister(S.gameMode, S.clearKey); };
   }
   $('lobbyBtn').onclick = () => {
-    if (BOARD.enabled() && !curMode().floor && !BOARD.registered(S.clearKey) && !S.skipRegOk) return askSkipRegister(() => { S.skipRegOk = true; $('lobbyBtn').onclick(); });
+    if (BOARD.enabled() && !PREVIEW && !curMode().floor && !BOARD.registered(S.clearKey) && !S.skipRegOk) return askSkipRegister(() => { S.skipRegOk = true; $('lobbyBtn').onclick(); });
     S.skipRegOk = false;
     fadeEl.style.opacity = 1;
     if (curMode().last) {   // 끝나지 않는 거리 탈출: 2층 로비로, 3층 계단에서 빛이 새어 나온다
@@ -2174,10 +2182,14 @@
       setTimeout(() => showHint('어쩐지 탈출하지 못하고 로비로 다시 되돌아왔다…', 5000), 900);
       return;
     }
-    // 최고 난이도 미스터리 전시실 탈출: 게임 첫 타이틀 화면으로 (아무것이나 누르면 규칙 안내 → 분위기 → 로비)
+    // 최고 난이도 미스터리 전시실 탈출: 타이틀 화면 → 2층 인트로("돌아와") → 2층 로비
     goLobby(S.gameMode);
     $('hud').classList.remove('on'); closeBag();
     S.mode = 'title';
+    afterSplash = () => {
+      SFX.suspend();
+      playIntro(true, 'two', () => { SFX.resume(); flowOn(null); useFloor(2); goLobby(null); arrive2(); });
+    };
     showSplash();
   };
   $('nickBtn').onclick = () => BOARD.openRegister(S.gameMode, S.clearKey);
@@ -2209,10 +2221,11 @@
       total: [foundIn(window.ANOMALIES), window.ANOMALIES.length]
     };
   }
+  const up3Open = () => isBack() && clearedModes.has('f2mystery');   // 3층 계단은 1층과 2층을 모두 탈출해야 빛이 난다
   function lobby2State() {
     return {
       done: ROOMS2.map((r, i) => clearedModes.has('f2era' + i)),
-      pages: pagesIn, open: pagesIn.size >= ROOMS2.length, upOpen: clearedModes.has('f2mystery'),
+      pages: pagesIn, full: bookFull(), open: lastOpen(), upOpen: up3Open(),
       saved: ROOMS2.map((r, i) => { const p = loadProgress('f2era' + i); return p ? p.streak : 0; }),
       rooms: ROOMS2.map(r => [foundIn(r.anomalies), r.anomalies.length]),
       total: [foundIn(window.ANOMALIES2), window.ANOMALIES2.length]
@@ -2237,7 +2250,8 @@
     const sp = lobby.spawn(spawnKey(m));
     S.place = 'lobby'; S.started = false; S.entering = false; S.review = false;
     document.body.classList.add('in-lobby');
-    S.lx = sp.x; S.lz = sp.z; S.yaw = sp.yaw; S.pitch = 0; S.turning = 0;
+    S.lx = sp.x; S.lz = sp.z; S.ly = 0; S.yaw = sp.yaw; S.pitch = 0; S.turning = 0;
+    Object.keys(keys).forEach(k => { keys[k] = false; });
     S.scareAt = null; S.blackout = 0; S.boost = 0; S.shake = 0;
     if (ghost) ghost.visible = false;
     if (farGhost) { farGhost.visible = false; darkEyes.visible = false; }
@@ -2253,9 +2267,46 @@
     S.mode = 'play';
     fadeTo(0, 1000);
   }
+  // 층 옮기기: 위로 가면 그 층의 내려가는 계단 앞, 아래로 가면 그 층의 올라가는 계단 앞에 선다
+  function changeFloor(to) {
+    const up = to > S.floor;
+    S.mode = 'trans'; Object.keys(keys).forEach(k => { keys[k] = false; });
+    closeBag(); drag = null; $('dragGhost').style.display = 'none';
+    $('hint').classList.remove('on');
+    SFX.whoosh();
+    const land = () => {
+      useFloor(to); goLobby(null);
+      const sp = lobby.spawn(up ? 'down' : 'up');
+      S.lx = sp.x; S.lz = sp.z; S.yaw = sp.yaw;
+      if (up && to === 2) arrive2();
+    };
+    fadeTo(1, 600).then(() => {
+      if (!up || to !== 2 || arriveSeen) return land();
+      // 2층에 처음 오를 때: 옛 거리에 도착하는 짧은 영상
+      $('hud').classList.remove('on'); SFX.suspend();
+      playIntro(true, 'arrive', () => { SFX.resume(); flowOn(null); land(); });
+    });
+  }
+  // 2층 로비에 막 올라왔을 때: 처음이면 안내 창, 그다음부터는 짧은 알림
+  function arrive2() {
+    if (!guideSeen) {
+      guideSeen = true; store.set('f2Guide', true);
+      S.mode = 'note';
+      $('noteCard').innerHTML = `<h2>2층 · 재현 거리 전시관</h2>
+        <p>로비의 <b>8개 통로</b>로 들어가면 조선의 건국부터 개항까지의 거리가 나와요.<br>이상한 전시를 찾는 규칙은 1층과 같아요.</p>
+        <p>거리를 탈출해 되찾은 <b>기록</b>은 로비 북쪽 책상의 책에 끼우세요.</p>
+        ${isBack() ? '' : '<p style="font-size:15px;color:#6d5a3a">2층의 마지막 방은 1층 미스터리 전시실을 탈출해야 열려요.<br>언제든지 계단으로 1층에 내려갈 수 있어요.</p>'}
+        <button class="btn" id="f2Ok">확인</button>`;
+      $('note').classList.add('on');
+      $('f2Ok').onclick = () => { $('note').classList.remove('on'); S.mode = 'play'; };
+      return;
+    }
+    setTimeout(() => { if (S.floor === 2 && S.place === 'lobby' && S.mode === 'play') showHint(lastOpen() && !clearedModes.has('f2mystery') ? '책 뒤의 벽에 문이 열려 있다…' : '2층 로비입니다', 2600); }, 900);
+  }
   // 통로·문으로 들어가기: 저장된 진행이 있으면 이어서 할지 묻는다
   function enterMode(id) {
     const m = modeOf(id); if (!m) return;
+    if (m.last && !lastOpen()) { S.entering = false; return openDoor(); }   // 1층을 탈출하지 않았으면 2층 마지막 방은 잠겨 있다
     settings.mode = id; store.set('settings', settings);
     keys.fwd = keys.back = keys.run = false;
     const go = resume => { S.mode = 'trans'; SFX.whoosh(); fadeTo(1, 700).then(() => startGame(resume)); };
@@ -2284,10 +2335,10 @@
     if (u.lobby === 'map') return openInspect(lobby.mapCanvas());
     if (u.lobby === 'sign') return openInspect(lobby.signCanvas(u.idx));
     if (u.lobby === 'door') { if (S.floor !== 2 && keysIn.size < KEY_ART.length) SFX.chain(); return openDoor(); }
-    if (u.lobby === 'stair') return showHint('🚧 2층 전시실은 아직 공사 중이에요', 2600);
-    if (u.lobby === 'up') return showHint(clearedModes.has('f2mystery') ? '계단 위에서 빛이 새어 나온다… 3층은 아직 열리지 않았다' : '🚧 3층 전시실은 아직 공사 중이에요', 2600);
+    if (u.lobby === 'stair') return showHint('계단으로 걸어 올라가면 2층이에요. 정문 쪽 끝에서 올라가세요', 2800);
+    if (u.lobby === 'up') return showHint(up3Open() ? '계단 위에서 빛이 새어 나온다… 3층은 아직 열리지 않았다' : '🚧 3층 전시실은 아직 공사 중이에요', 2600);
     if (u.lobby === 'down') return showHint(`계단으로 걸어 들어가면 ${S.floor - 1}층으로 내려갑니다`, 2600);
-    if (u.lobby === 'entrance') return SFX.chain(), showHint(isBright() ? '정문은 지금 닫혀 있어요. 통로로 들어가 전시실을 둘러보세요!' : '문이 굳게 잠겨 있다… 돌아갈 수 없다.', 3000);
+    if (u.lobby === 'entrance') return SFX.chain(), showHint(isBright() ? '정문은 지금 닫혀 있어요. 통로로 들어가 전시실을 둘러보세요!' : isBack() ? '분명히 나갔던 문인데… 다시 잠겨 있다.' : '문이 굳게 잠겨 있다… 돌아갈 수 없다.', 3000);
   }
   // 로비에서 걷기: 바라보는 쪽으로 자유롭게 (벽·기둥·계단에 막힌다)
   function lobbyMove(dt, active) {
@@ -2305,48 +2356,50 @@
       moving = keys.run ? 1.6 : 1;
     }
     const r = lobby.collide(x, z);
-    S.lx = r.x; S.lz = r.z;
+    S.lx = r.x; S.lz = r.z; S.ly = r.y || 0;
+    // 아직 2층에 가 보지 않은 학생: 계단 앞에서 위층의 소리가 들린다 (접속할 때마다 한 번)
+    if (S.floor === 1 && !arriveSeen && !S.stairHeard && Math.hypot(r.x - 1.2, r.z - 12.6) < 1.8) {
+      S.stairHeard = true; SFX.pages();
+      showHint('위층에서 책장 넘기는 소리가 들린다…', 3600);
+      fetch(INTRO_ARRIVE[gkey()]).catch(() => {});   // 도착 영상을 미리 받아 둔다
+    }
     S.touchCool = Math.max(0, (S.touchCool || 0) - dt);
     S.chainCool = Math.max(0, (S.chainCool || 0) - dt);
     if (r.touch && r.touch !== 'stair' && r.touch !== 'up' && r.touch !== 'secret' && input && !S.chainCool) { S.chainCool = 1.5; SFX.chain(); }
     if (r.touch && input && !S.touchCool) {
       S.touchCool = 3;
-      showHint(r.touch === 'secret' ? `벽에 문 모양의 자국이 있다… 기록 ${pagesIn.size} / 8 (책상의 책을 눌러 보세요)`
-        : r.touch === 'up' ? (clearedModes.has('f2mystery') ? '계단 위에서 빛이 새어 나온다… 3층은 아직 열리지 않았다' : '🚧 3층 전시실은 아직 공사 중이에요') : r.touch === 'stair' ? '🚧 2층 전시실은 아직 공사 중이에요'
-        : r.touch === 'entrance' ? (isBright() ? '정문은 쇠사슬로 잠겨 있어요. 통로로 들어가 전시실을 둘러보세요!' : '쇠사슬이 철컹거린다… 돌아갈 수 없다.')
+      showHint(r.touch === 'secret' ? (bookFull() ? '“돌아온 사람에게만 열린다.” 1층 미스터리 전시실을 먼저 탈출하세요' : `벽에 문 모양의 자국이 있다… 기록 ${pagesIn.size} / 8 (책상의 책을 눌러 보세요)`)
+        : r.touch === 'up' ? (up3Open() ? '계단 위에서 빛이 새어 나온다… 3층은 아직 열리지 않았다' : '🚧 3층 전시실은 아직 공사 중이에요') : r.touch === 'stair' ? '2층 계단의 옆면이에요. 정문 쪽 끝에서 올라가세요'
+        : r.touch === 'entrance' ? (isBright() ? '정문은 쇠사슬로 잠겨 있어요. 통로로 들어가 전시실을 둘러보세요!' : isBack() ? '분명히 나갔던 문인데… 다시 잠겨 있다.' : '쇠사슬이 철컹거린다… 돌아갈 수 없다.')
         : `🗝 쇠사슬로 잠긴 문… 열쇠 조각 ${keysIn.size} / 9 (문을 눌러 보세요)`, 2600);
     }
     if (r.enter != null && !S.entering) {
       S.entering = true;
-      if (r.enter === 'down') {   // 아래층으로
-        S.mode = 'trans'; keys.fwd = keys.back = keys.run = false; SFX.whoosh();
-        const to = S.floor - 1;
-        fadeTo(1, 600).then(() => { useFloor(to); goLobby(null); if (to === 2) { const sp = lobby.spawn(null); S.lx = sp.x; S.lz = sp.z; S.yaw = Math.PI; } });
-      } else enterMode(r.enter === 'mystery' ? (S.floor === 2 ? 'f2mystery' : 'mystery') : ['era', 'f2era', 'f3era'][S.floor - 1] + r.enter);
+      if (r.enter === 'down' || r.enter === 'up') changeFloor(S.floor + (r.enter === 'up' ? 1 : -1));
+      else enterMode(r.enter === 'mystery' ? (S.floor === 2 ? 'f2mystery' : 'mystery') : ['era', 'f2era', 'f3era'][S.floor - 1] + r.enter);
     }
     return moving;
   }
 
   /* ---------- 가방과 열쇠 조각 (1층) / 기록 (2층) ---------- */
   const pageURLCache = {};
-  // 기록 한 쪽: gold(되찾은 쪽) / locked(아직 못 찾은 쪽) / hole(책의 빈 쪽)
+  // 기록 한 쪽 그리기 (가방, 책상의 책, 책 창이 모두 같은 그림을 쓴다)
+  function drawPage(x, i, px, py, w, h) {
+    x.save(); x.translate(px + w / 2, py + h / 2); x.rotate(-0.04); x.scale(w / 112, h / 140); x.translate(-80, -80);
+    x.fillStyle = '#ead9b0'; x.fillRect(24, 10, 112, 140);
+    x.strokeStyle = '#8a6a3a'; x.lineWidth = 3; x.strokeRect(24, 10, 112, 140);
+    window.ARTIFACTS[PAGE_ART[i]](x, 80, 74, 104, {}, {});
+    x.fillStyle = '#5a4428'; for (let l = 0; l < 3; l++) x.fillRect(38, 122 + l * 8, 84 - l * 18, 3);
+    x.restore();
+  }
+  // 기록 한 쪽: gold(되찾은 쪽) / locked(아직 못 찾은 쪽)
   function pageURL(i, kind) {
     const k = i + kind;
     if (pageURLCache[k]) return pageURLCache[k];
     const c = document.createElement('canvas'); c.width = c.height = 160;
     const x = c.getContext('2d');
-    if (kind === 'hole') {
-      x.strokeStyle = 'rgba(90,70,40,0.75)'; x.lineWidth = 4; x.setLineDash([10, 8]); x.strokeRect(26, 12, 108, 136); x.setLineDash([]);
-      x.fillStyle = 'rgba(90,70,40,0.6)'; x.font = '700 44px "Noto Serif KR", serif'; x.textAlign = 'center'; x.fillText('?', 80, 96);
-    } else {
-      x.save(); x.translate(80, 80); x.rotate(-0.05); x.translate(-80, -80);
-      if (kind === 'locked') x.filter = 'grayscale(1) opacity(0.4)';
-      x.fillStyle = '#ead9b0'; x.fillRect(24, 10, 112, 140);
-      x.strokeStyle = '#8a6a3a'; x.lineWidth = 3; x.strokeRect(24, 10, 112, 140);
-      window.ARTIFACTS[PAGE_ART[i]](x, 80, 74, 104, {}, {});
-      x.fillStyle = '#5a4428'; for (let l = 0; l < 3; l++) x.fillRect(38, 122 + l * 8, 84 - l * 18, 3);
-      x.restore();
-    }
+    if (kind === 'locked') x.filter = 'grayscale(1) opacity(0.4)';
+    drawPage(x, i, 24, 10, 112, 140);
     return (pageURLCache[k] = c.toDataURL());
   }
   // 지금 층에서 모으는 것
@@ -2448,19 +2501,19 @@
     if ($('doorPop').classList.contains('on')) renderDoor();
     if (p.used.size >= p.n) {
       SFX.clunk(); setTimeout(() => SFX.exitBell(), 900);
-      showHint(f2 ? '📖 여덟 쪽이 모두 채워졌다… 책 뒤의 벽에 문이 열렸다!' : '🗝 아홉 개의 조각이 모두 맞춰졌다… 미스터리 전시실의 문이 열렸다!', 4500);
+      showHint(f2 ? (isBack() ? '📖 여덟 쪽이 모두 채워졌다… 책 뒤의 벽에 문이 열렸다!' : '📖 여덟 쪽이 모두 채워졌다… 그런데 벽의 문은 열리지 않는다.') : '🗝 아홉 개의 조각이 모두 맞춰졌다… 미스터리 전시실의 문이 열렸다!', 4500);
     } else showHint(f2 ? `「${PAGE_NAMES[i]}」을 책에 끼웠다 (${p.used.size} / ${p.n})` : `「${KEY_NAMES[i]}」 조각을 끼웠다 (${keysIn.size} / 9)`, 2600);
   }
   // 입구 열쇠판 (2층은 기록관 책상의 책): 가까이에서 빈 자리와 가방 속 조각을 본다
   function renderDoor() {
-    const p = P(), f2 = S.floor === 2, open = p.used.size >= p.n;
+    const p = P(), f2 = S.floor === 2, full = p.used.size >= p.n, open = f2 ? lastOpen() : full;
     if (f2) {
-      const back = clearedModes.has('mystery');   // 1층 미스터리 전시실을 탈출한 학생에게는 다른 쪽지
       $('doorTitle').textContent = open ? '📖 끝나지 않는 거리' : '📖 기록관의 책';
       $('doorMsg').innerHTML = open
         ? '책의 마지막 장에 길이 그려졌다. 2층의 모든 거리가 무작위로 나오는 <b>제16 전시실</b>까지 이어진다…'
-        : (back ? '책상 위 쪽지: “돌아왔구나. 네가 들고 나간 책 때문에 기록이 지워지고 있어.”'
-                : '책상 위 쪽지: “누군가 책을 들고 이곳을 빠져나갔다. 그때부터 기록이 지워지고 있다.”')
+        : full ? '여덟 쪽이 모두 채워지자 빈 종이에 글씨가 떠올랐다.<br><b>“이 문은 박물관을 나갔다가 돌아온 사람에게만 열린다.”</b><br>1층 미스터리 전시실을 먼저 탈출하세요. 끼운 기록은 그대로 남아 있어요.'
+        : (isBack() ? '책상 위 쪽지: “돌아왔구나. 네가 들고 나간 책 때문에 기록이 지워지고 있어.”'
+                : '책상 위 쪽지: “네가 가진 책에서 기록이 지워지고 있어. 여덟 거리에서 되찾아 줘.”')
           + '<br>재현 거리 전시관을 탈출해 되찾은 기록을 책의 빈 쪽에 끌어다 끼우세요.';
     } else {
       $('doorTitle').textContent = open ? '🗝 최고 난이도 미스터리 전시실' : '??? 굳게 닫힌 문';
@@ -2468,14 +2521,22 @@
         ? '문이 열렸다. 모든 시대가 무작위로 나오는 <b>제16 전시실</b>까지 이어진다…'
         : '“아홉 시대의 유물을 모두 바쳐라.”<br>시대별 전시실을 탈출해 얻은 열쇠 조각을 같은 모양의 홈에 끌어다 끼우세요.';
     }
-    $('doorBoard').innerHTML = Array.from({ length: p.n }, (v, i) => {
+    document.querySelector('#doorPop .door-card').classList.toggle('book', f2);
+    $('doorTrayHead').innerHTML = f2 ? '🎒 가방 속 기록 <small>(책의 빈 쪽에 끌어다 끼우세요)</small>' : '🎒 가방 속 열쇠 조각 <small>(홈에 맞게 끌어다 끼우세요)</small>';
+    if (f2) {   // 책상 위의 책과 똑같은 그림을 펼치고, 그 위에 끼울 자리만 얹는다
+      const B = LOBBY2.BOOK;
+      $('doorBoard').innerHTML = `<img class="book-img" src="${lobby2.bookCanvas().toDataURL()}" alt="기록관의 책">` + Array.from({ length: p.n }, (v, i) => {
+        const q = B.slot(i), r = (a, b) => (a / b * 100).toFixed(3) + '%';
+        return `<div class="hole${p.used.has(i) ? ' filled' : ''}" data-i="${i}" style="left:${r(q.x, B.W)};top:${r(q.y, B.H)};width:${r(q.w, B.W)};height:${r(q.h, B.H)}"></div>`;
+      }).join('');
+    } else $('doorBoard').innerHTML = Array.from({ length: p.n }, (v, i) => {
       const f = p.used.has(i);
       return `<div class="hole${f ? ' filled' : ''}" data-i="${i}"><img src="${p.url(i, f ? 'gold' : 'hole')}" alt=""><span>${f ? (f2 ? PAGE_NAMES[i] : LOBBY.SHORT[i]) : ''}</span></div>`;
     }).join('');
     const tray = Array.from({ length: p.n }, (v, i) => i).filter(i => p.has(i) && !p.used.has(i));
     $('doorTray').innerHTML = tray.length
       ? tray.map(i => `<div class="kcell piece" data-i="${i}"><img src="${p.url(i, 'gold')}" alt=""><small>${p.name(i)}</small></div>`).join('')
-      : `<div class="empty">${open ? (f2 ? '모든 기록을 끼웠어요.' : '모든 조각을 끼웠어요.') : f2 ? `끼울 기록이 없어요. 재현 거리 전시관을 탈출하면 기록을 되찾아요. (${p.used.size} / ${p.n})` : `끼울 조각이 없어요. 시대별 전시실을 탈출하면 열쇠 조각을 얻어요. (${keysIn.size} / 9)`}</div>`;
+      : `<div class="empty">${full ? (f2 ? '모든 기록을 끼웠어요.' : '모든 조각을 끼웠어요.') : f2 ? `끼울 기록이 없어요. 재현 거리 전시관을 탈출하면 기록을 되찾아요. (${p.used.size} / ${p.n})` : `끼울 조각이 없어요. 시대별 전시실을 탈출하면 열쇠 조각을 얻어요. (${keysIn.size} / 9)`}</div>`;
     bindPieces($('doorTray'));
     $('doorEnter').style.display = open ? '' : 'none';
   }
@@ -2492,6 +2553,16 @@
   function showRules() {
     S.mode = 'title';
     fadeTo(0, 1200);
+    if (S.floor === 2) {   // 2층에서 시작하는 학생: 통로 수와 단원이 다르다
+      guideSeen = true; store.set('f2Guide', true);
+      $('rulesText').innerHTML = `${isBack() ? '낡은 책이 당신을 <b>다시 박물관으로</b> 불러들였습니다.<br>이번에는 <b>2층 재현 거리</b>입니다.' : '당신은 박물관 2층 <b>재현 거리</b>에 들어왔습니다.'}<br>
+        이상한 전시를 발견하면 <b>즉시 되돌아가세요.</b><br>
+        이상한 전시가 없다면 <b>앞으로 나아가세요.</b><br>
+        <b>제8 전시실</b>을 지나면 지워진 <b>기록</b> 한 쪽을 되찾습니다.<br>
+        <span class="sub">로비의 8개 통로로 들어갈 수 있습니다. 제4·6 전시실에서 중간 저장됩니다.<br>
+        1층 전시실은 로비의 내려가는 계단으로 갈 수 있습니다.</span>`;
+      $('rulesUnit').innerHTML = '초등학교 5학년 사회 2학기 2단원<br>「달라지는 시대, 변화하는 생활 모습」 복습 게임 · 소리를 켜고 플레이하세요';
+    }
     $('rulesPop').classList.add('on');
   }
   $('rulesOk').onclick = () => {
@@ -2533,6 +2604,9 @@
       fadeTo(1, 500).then(() => {
         goLobby(null);
         setTimeout(() => showHint(S.floor === 3 ? '3층입니다. 통로로 걸어 들어가면 전시관으로 이동해요 (프로토타입)' : S.floor === 2 ? '2층입니다. 통로로 걸어 들어가면 재현 거리 전시관으로 이동해요' : '통로로 걸어 들어가면 그 시대의 전시실로 이동해요', 5000), 1200);
+        // 2층이 열리기 전부터 하던 학생에게 한 번: 계단을 막던 판자가 쓰러졌다
+        const news = S.floor === 1 && stairNews; stairNews = false; store.set('stairNews', true);
+        if (news) setTimeout(() => { if (S.floor === 1 && S.place === 'lobby') { SFX.clunk(); showHint('쿵… 2층 계단을 막던 판자가 쓰러졌다.', 4500); } }, 6600);
         setTimeout(scaryTip, 1300);
       });
     };
@@ -2607,8 +2681,8 @@
     const sway = Math.sin(S.bob * 0.5) * (moving ? 0.03 : 0);
     camera.rotation.set(-S.pitch, S.yaw, 0);
     if (inLobby) {
-      camera.position.set(lobbyX() + S.lx + sway * Math.cos(S.yaw), EYE + bobY, S.lz - sway * Math.sin(S.yaw));
-      lantern.position.set(lobbyX() + S.lx - Math.sin(S.yaw) * 1.2, 2.6, S.lz - Math.cos(S.yaw) * 1.2);
+      camera.position.set(lobbyX() + S.lx + sway * Math.cos(S.yaw), EYE + bobY + (S.ly || 0), S.lz - sway * Math.sin(S.yaw));
+      lantern.position.set(lobbyX() + S.lx - Math.sin(S.yaw) * 1.2, 2.6 + (S.ly || 0), S.lz - Math.cos(S.yaw) * 1.2);
       lobby.update(dt, now / 1000);
       lantern.intensity = S.lanternBase || 1;
       ambient.intensity = S.ambientBase;
@@ -2790,21 +2864,29 @@
   $('replayIntro').onclick = () => { afterSplash = () => showScreen('menu'); SFX.init(); playIntro(true); };
 
   let introDone = null, introInput = null;
-  // 2층 인트로 영상이 준비된 성별 (없으면 1층 인트로를 대신 보여 준다)
-  //   word: 책에 먹물이 번지는 동안 글씨가 떠 있는 시간(초), cut: 순한 맛·밝은 박물관에서 끊는 시각(빛이 터지기 전)
-  //   at: 글씨의 가운데 자리 (영상 화면의 가로·세로 비율, 책 위)
+  const gkey = () => settings.gender === 'female' ? 'female' : 'male';
+  const INTRO_ARRIVE = { male: 'intro/arrive2_male.mp4?v=1', female: 'intro/arrive2_female.mp4?v=1' };
+  let arriveSeen = store.get('arriveSeen', false);    // 2층에 가 본 적이 있는지
+  let guideSeen = store.get('f2Guide', false);        // 2층 안내를 본 적이 있는지
+  let stairNews = store.get('introSeen', false) && !store.get('stairNews', false);   // 2층이 열리기 전부터 하던 학생
+  /* 인트로 3가지
+     one    1층 인트로: 1층 미스터리를 아직 탈출하지 못한 학생이 접속할 때
+     two    2층 인트로: 탈출한 학생이 접속할 때와 탈출한 직후 (끝나면 2층)
+     arrive 2층 도착(약 4초, two의 뒷부분): 탈출하지 못한 학생이 2층 계단을 처음 오를 때
+     word: 책에 먹물이 번지는 동안 "돌아와"가 떠 있는 시간(초), at: 글씨의 가운데 자리 (영상 화면의 가로·세로 비율) */
   const INTRO2 = {
-    male: { src: 'intro/intro2_male.mp4?v=1', word: [7.2, 8.9], cut: 8.7, at: [0.39, 0.61] },
-    female: { src: 'intro/intro2_female.mp4?v=1', word: [7.3, 9.0], cut: 8.8, at: [0.41, 0.75] } };
-  function playIntro(fromGesture) {
+    male: { src: 'intro/intro2_male.mp4?v=1', word: [7.2, 8.9], at: [0.39, 0.61] },
+    female: { src: 'intro/intro2_female.mp4?v=1', word: [7.3, 9.0], at: [0.41, 0.75] } };
+  function playIntro(fromGesture, kind, done) {
     const v = $('introVideo');
-    const two = S.floor === 2 ? INTRO2[settings.gender === 'female' ? 'female' : 'male'] : null;
-    const seenKey = two ? 'introSeen2' : 'introSeen';
-    const firstTime = !store.get(seenKey, false);
+    kind = kind || (S.floor === 2 ? (isBack() ? 'two' : 'arrive') : 'one');
+    const arrive = kind === 'arrive', two = arrive ? { src: INTRO_ARRIVE[gkey()] } : kind === 'two' ? INTRO2[gkey()] : null;
+    const seenKey = arrive ? 'arriveSeen' : two ? 'introSeen2' : 'introSeen';
+    const firstTime = !store.get(seenKey, false), t0 = performance.now();
     showScreen(null); flowOn('intro');
     $('introTrapped').classList.remove('on');
     $('skipAsk').classList.remove('on');
-    $('introHint').style.display = firstTime ? 'none' : 'block';
+    $('introHint').style.display = firstTime || arrive ? 'none' : 'block';
     $('introUnmute').style.display = 'none';
     v.src = two ? two.src : 'intro/intro_' + (settings.gender === 'female' ? 'female' : 'male') + '.mp4?v=1';
     v.style.transition = 'none'; v.style.opacity = 1;
@@ -2815,11 +2897,12 @@
     const finish = () => {
       if (finished) return; finished = true;
       store.set(seenKey, true);
+      if (two) { arriveSeen = true; store.set('arriveSeen', true); }
       v.pause(); trappedVoice.pause(); clearInterval(watch);
       $('introWord').classList.remove('on');
       removeEventListener('keydown', introInput, true);
       $('intro').removeEventListener('click', introInput, true);
-      showSplash();
+      (done || showSplash)();
     };
     introDone = finish;
     // 끝부분: 쿵! 화면이 모두 검게 → 빨간 글씨 "너, 돌아갈 수 없어." 와 음성
@@ -2836,12 +2919,13 @@
       setTimeout(finish, 7000);   // 혹시 소리가 끝나지 않아도 넘어가도록
     };
     if (two) {
-      // 2층 인트로: 책 위에 "돌아와"(1층 미스터리를 탈출한 학생) / "도와줘"(처음 온 학생·순한 맛), 끝은 서서히 어둡게
-      const soft = settings.mild || isBright();
-      $('introWord').firstElementChild.textContent = !soft && clearedModes.has('mystery') ? '돌아와' : '도와줘';
+      // 2층 인트로: 책 위에 "돌아와", 끝은 서서히 어둡게
+      $('introWord').firstElementChild.textContent = '돌아와';
       // 영상 위아래·양옆에 검은 띠가 생기는 화면에서도 책 위에 오도록 영상 크기를 기준으로 놓는다
-      $('introWord').style.left = `calc(50% + ${two.at[0] - 0.5} * min(100vw, 177.78vh))`;
-      $('introWord').style.top = `calc(50% + ${two.at[1] - 0.5} * min(100vh, 56.25vw))`;
+      if (two.at) {
+        $('introWord').style.left = `calc(50% + ${two.at[0] - 0.5} * min(100vw, 177.78vh))`;
+        $('introWord').style.top = `calc(50% + ${two.at[1] - 0.5} * min(100vh, 56.25vw))`;
+      }
       const close = hold => {
         if (trapped || finished) return; trapped = true;   // 영상이 멈춘 뒤 다시 재생되지 않게
         v.pause(); $('skipAsk').classList.remove('on'); $('introUnmute').style.display = 'none';
@@ -2850,12 +2934,12 @@
       };
       const check = () => {
         const t = v.currentTime;
-        $('introWord').classList.toggle('on', !trapped ? t >= two.word[0] && t < two.word[1] : $('introWord').classList.contains('on'));
-        if (soft && t >= two.cut) close(900);
+        $('introWord').classList.toggle('on', !!two.word && !trapped && t >= two.word[0] && t < two.word[1]);
       };
       v.ontimeupdate = null; watch = setInterval(check, 30);
-      v.onended = () => close(700);
+      v.onended = () => close(arrive ? 200 : 700);
       v.onerror = () => finish();
+      setTimeout(() => { if (!finished && v.paused === false && v.currentTime === 0) finish(); }, 15000);   // 영상을 못 받으면 그냥 넘어간다
     } else if (settings.mild) {
       v.ontimeupdate = null;
       v.onended = () => setTimeout(finish, 600);
@@ -2865,6 +2949,7 @@
     }
     // 조작: 소리가 막혀 있으면 먼저 소리를 켜고, 처음 보는 중이면 건너뛸지 묻고, 아니면 바로 넘어간다
     introInput = e => {
+      if (e.repeat || (arrive && performance.now() - t0 < 1000)) return;   // 걷던 손이 그대로 건너뛰기가 되지 않게
       if (e.target && e.target.closest && e.target.closest('#skipAsk .btn')) return;
       e.preventDefault();
       if (v.muted && settings.sound && $('introUnmute').style.display !== 'none') {
@@ -2879,7 +2964,7 @@
         v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
         return;
       }
-      if (store.get(seenKey, false)) finish();
+      if (arrive || store.get(seenKey, false)) finish();
       else $('skipAsk').classList.add('on');
     };
     setTimeout(() => {
@@ -3029,6 +3114,32 @@
     };
     setTimeout(() => { addEventListener('keydown', go, true); $('splash').addEventListener('pointerdown', go, true); }, 600);
   }
+  // 엔딩 시험: ?ending=2 (2층), ?ending=1 (1층). 기록은 저장되지 않는다
+  function previewEnding(f) {
+    const pick = { g: gkey(), t: settings.theme || 'dark' };
+    S.mode = 'note'; flowOn(null);
+    if (f === 2) { clearedModes.add('mystery'); ROOMS2.forEach((r, i) => { clearedModes.add('f2era' + i); pagesIn.add(i); }); }
+    arriveSeen = guideSeen = true; stairNews = false; settings.mild = !!settings.mild;
+    const id = f === 2 ? 'f2mystery' : 'mystery', card = $('noteCard');
+    const draw = () => {
+      const b = (k, v, t) => `<button class="btn${pick[k] === v ? '' : ' ghost'}" data-k="${k}" data-v="${v}" style="flex:1">${t}</button>`;
+      card.innerHTML = `<h2>${f}층 엔딩 시험</h2>
+        <p style="font-size:15px">이 화면에서 한 일은 기록에 저장되지 않아요.</p>
+        <div style="display:flex;gap:8px;margin-bottom:8px">${b('g', 'male', '👦 남학생')}${b('g', 'female', '👧 여학생')}</div>
+        <div style="display:flex;gap:8px;margin-bottom:18px">${b('t', 'dark', '🌙 으스스한')}${b('t', 'bright', '☀️ 밝은')}</div>
+        <button class="btn" id="pvGate" style="width:100%">${f === 2 ? '마지막 관문부터 해 보기' : '마지막 출구부터 해 보기'}</button>
+        <button class="btn" id="pvVideo" style="width:100%;margin-top:8px">엔딩 영상부터 보기</button>`;
+      card.querySelectorAll('[data-k]').forEach(x => { x.onclick = () => { pick[x.dataset.k] = x.dataset.v; draw(); }; });
+      const go = fn => () => {
+        $('note').classList.remove('on'); SFX.init();
+        setGender(pick.g); setTheme(pick.t); settings.mode = id; S.mode = 'trans';
+        fadeTo(1, 400).then(() => { startGame({ streak: modeOf(id).goal, checkpoint: 14, roomIdx: f === 2 ? ROOMS1.length : 0 }); fn(); });
+      };
+      $('pvGate').onclick = go(() => {});
+      $('pvVideo').onclick = go(() => { if (S.chase) endChase(); S.finalGate = S.finalCalm = false; S.mode = 'trans'; playOutro(showEnding); });
+    };
+    draw(); $('note').classList.add('on');
+  }
   function startFlow() {
     setGender(settings.gender);
     if (params.get('demo') === 'meet') {
@@ -3045,6 +3156,7 @@
       setTheme(settings.theme); startGame(null); return;
     }
     if (params.has('nointro')) { showRules(); return; }
+    if (PREVIEW) return previewEnding(+params.get('ending'));
     document.querySelectorAll('.optMild').forEach(c => { c.checked = !!settings.mild; });
     if (!settings.gender) { showScreen(null); flowOn('gender'); }
     else if (settings.mild == null) askFear();
@@ -3080,14 +3192,14 @@
     S.forced = forced;
     S.history = [];
     lobby1 = LOBBY.build({ THREE, tex, ART, ROOMS: ROOMS1, X0: LX, keyCanvas: (i, kind) => ART.drawKeyPiece(KEY_ART[i], 256, kind) });
-    lobby2 = LOBBY2.build({ THREE, tex, ART, ROOMS: ROOMS2, X0: LX2 });
+    lobby2 = LOBBY2.build({ THREE, tex, ART, ROOMS: ROOMS2, X0: LX2, drawPage, pageName: i => PAGE_NAMES[i] });
     lobby3 = LOBBY2.build({ THREE, tex, ART, ROOMS: ROOMS3, X0: LX3, floor: 3, short: window.SHORT3 });
     [lobby1, lobby2, lobby3].forEach(l => { scene.add(l.group); l.pickables.forEach(p => pickables.push(p)); });
     lobby1.setBoard(BOARD.cached(), BOARD.enabled());
-    // 2층은 아직 계단이 잠겨 있어 ?floor=2 주소로만 들어간다 (처음 흐름은 1층과 똑같고 끝에 2층 로비로)
-    useFloor({ 2: 2, 3: 3 }[params.get('floor')] || 1);
+    // 1층 미스터리를 탈출한 학생은 2층에서, 나머지는 1층에서 시작한다 (?floor= 는 점검·교사용)
+    useFloor({ 1: 1, 2: 2, 3: 3 }[params.get('floor')] || (isBack() ? 2 : 1));
     // 처음 안내 창 뒤로는 로비가 보인다
-    S.place = 'lobby'; S.lx = 0; S.lz = 4; S.yaw = 0;
+    S.place = 'lobby'; S.lx = 0; S.lz = 4; S.ly = 0; S.yaw = 0;
     docent.visible = false; docentHit.visible = false; docentGlow.intensity = 0;
     lobbyRefresh();
     $('loading').textContent = '';
