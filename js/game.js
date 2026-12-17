@@ -2797,8 +2797,11 @@
 
   let introDone = null, introInput = null;
   // 2층 인트로 영상이 준비된 성별 (없으면 1층 인트로를 대신 보여 준다)
-  //   word: 책에 먹물이 번지는 동안 글씨가 떠 있는 시간(초), cut: 순한 맛·밝은 박물관에서 끊는 시각(등불에 불꽃이 튀기 전)
-  const INTRO2 = { male: { src: 'intro/intro2_male.mp4?v=1', word: [7.2, 8.9], cut: 8.7 } };
+  //   word: 책에 먹물이 번지는 동안 글씨가 떠 있는 시간(초), cut: 순한 맛·밝은 박물관에서 끊는 시각(빛이 터지기 전)
+  //   at: 글씨의 가운데 자리 (영상 화면의 가로·세로 비율, 책 위)
+  const INTRO2 = {
+    male: { src: 'intro/intro2_male.mp4?v=1', word: [7.2, 8.9], cut: 8.7, at: [0.39, 0.61] },
+    female: { src: 'intro/intro2_female.mp4?v=1', word: [7.3, 9.0], cut: 8.8, at: [0.41, 0.75] } };
   function playIntro(fromGesture) {
     const v = $('introVideo');
     const two = S.floor === 2 ? INTRO2[settings.gender === 'female' ? 'female' : 'male'] : null;
@@ -2842,6 +2845,9 @@
       // 2층 인트로: 책 위에 "돌아와"(1층 미스터리를 탈출한 학생) / "도와줘"(처음 온 학생·순한 맛), 끝은 서서히 어둡게
       const soft = settings.mild || isBright();
       $('introWord').firstElementChild.textContent = !soft && clearedModes.has('mystery') ? '돌아와' : '도와줘';
+      // 영상 위아래·양옆에 검은 띠가 생기는 화면에서도 책 위에 오도록 영상 크기를 기준으로 놓는다
+      $('introWord').style.left = `calc(50% + ${two.at[0] - 0.5} * min(100vw, 177.78vh))`;
+      $('introWord').style.top = `calc(50% + ${two.at[1] - 0.5} * min(100vh, 56.25vw))`;
       const close = hold => {
         if (trapped || finished) return; trapped = true;   // 영상이 멈춘 뒤 다시 재생되지 않게
         v.pause(); $('skipAsk').classList.remove('on'); $('introUnmute').style.display = 'none';

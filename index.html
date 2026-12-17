@@ -246,9 +246,9 @@
   #introTrapped span, #meetAgain span { font-family: var(--serif); font-weight: 700; font-size: clamp(34px, 8vw, 88px); letter-spacing: 0.12em; color: #c8141b;
     text-shadow: 0 0 24px rgba(220,20,30,0.75), 0 0 60px rgba(150,0,0,0.6); opacity: 0; }
   #introTrapped.on span, #meetAgain.on span { animation: trapIn 0.5s 0.55s ease-out forwards, trapShake 0.12s 0.55s steps(2) 8; }
-  #introWord { position: absolute; left: 0; right: 24%; top: 50%; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.5s; }
+  #introWord { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; line-height: 1; pointer-events: none; opacity: 0; transition: opacity 0.5s; }
   #introWord.on { opacity: 1; }
-  #introWord span { font-family: var(--serif); font-weight: 700; font-size: clamp(40px, 9vw, 104px); letter-spacing: 0.2em; padding-left: 0.2em; color: #b80f16; text-shadow: 0 0 10px rgba(255,235,200,0.55), 0 0 26px rgba(120,0,0,0.5); }
+  #introWord span { font-family: var(--serif); font-weight: 700; font-size: clamp(28px, 8vw, 96px); letter-spacing: 0.2em; padding-left: 0.2em; color: #b80f16; text-shadow: 0 0 10px rgba(255,235,200,0.55), 0 0 26px rgba(120,0,0,0.5); }
   @keyframes trapIn { from { opacity: 0; transform: scale(1.25); filter: blur(6px); } to { opacity: 1; transform: scale(1); filter: blur(0); } }
   @keyframes trapShake { 50% { transform: translate(3px, 2px); } }
   #introHint { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); text-align: center; font-family: var(--serif); font-size: 15px;
@@ -620,7 +620,7 @@
     <button class="btn" id="rulesOk">확인</button>
     <div class="controls" id="controlsInfo"></div>
     <div class="unit">초등학교 5학년 사회 2학기 1단원<br>「유적과 유물로 살펴본 옛 사람들의 생활」 복습 게임 · 소리를 켜고 플레이하세요</div>
-    <div class="credit">Created by gamtudyssam using AI · 0.086 · <a href="credits.html" target="_blank" rel="noopener" style="color:inherit">출처와 라이선스</a></div>
+    <div class="credit">Created by gamtudyssam using AI · 0.087 · <a href="credits.html" target="_blank" rel="noopener" style="color:inherit">출처와 라이선스</a></div>
     <div class="credit">음성: Supertonic 3 © Supertone Inc. (OpenRAIL-M) · <a href="THIRD-PARTY-NOTICES.txt" target="_blank" style="color:inherit">고지문</a></div>
   </div>
 </div>
@@ -781,20 +781,20 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="js/config.js?v=0.10.3"></script>
-<script src="js/data.js?v=0.10.3"></script>
-<script src="js/data2.js?v=0.10.3"></script>
-<script src="js/data3.js?v=0.10.3"></script>
-<script src="js/nickwords.js?v=0.10.3"></script>
-<script src="js/eras.js?v=0.10.3"></script>
-<script src="js/artifacts.js?v=0.10.3"></script>
-<script src="js/artifacts2.js?v=0.10.3"></script>
-<script src="js/art.js?v=0.10.3"></script>
-<script src="js/audio.js?v=0.10.3"></script>
-<script src="js/lobby.js?v=0.10.3"></script>
-<script src="js/lobby2.js?v=0.10.3"></script>
-<script src="js/street.js?v=0.10.3"></script>
-<script src="js/board.js?v=0.10.3"></script>
-<script src="js/game.js?v=0.10.3"></script>
+<script src="js/config.js?v=0.10.4"></script>
+<script src="js/data.js?v=0.10.4"></script>
+<script src="js/data2.js?v=0.10.4"></script>
+<script src="js/data3.js?v=0.10.4"></script>
+<script src="js/nickwords.js?v=0.10.4"></script>
+<script src="js/eras.js?v=0.10.4"></script>
+<script src="js/artifacts.js?v=0.10.4"></script>
+<script src="js/artifacts2.js?v=0.10.4"></script>
+<script src="js/art.js?v=0.10.4"></script>
+<script src="js/audio.js?v=0.10.4"></script>
+<script src="js/lobby.js?v=0.10.4"></script>
+<script src="js/lobby2.js?v=0.10.4"></script>
+<script src="js/street.js?v=0.10.4"></script>
+<script src="js/board.js?v=0.10.4"></script>
+<script src="js/game.js?v=0.10.4"></script>
 </body>
 </html>
