@@ -2796,22 +2796,30 @@
   $('replayIntro').onclick = () => { afterSplash = () => showScreen('menu'); SFX.init(); playIntro(true); };
 
   let introDone = null, introInput = null;
+  // 2층 인트로 영상이 준비된 성별 (없으면 1층 인트로를 대신 보여 준다)
+  //   word: 책에 먹물이 번지는 동안 글씨가 떠 있는 시간(초), cut: 순한 맛·밝은 박물관에서 끊는 시각(등불에 불꽃이 튀기 전)
+  const INTRO2 = { male: { src: 'intro/intro2_male.mp4?v=1', word: [7.2, 8.9], cut: 8.7 } };
   function playIntro(fromGesture) {
     const v = $('introVideo');
-    const firstTime = !store.get('introSeen', false);
+    const two = S.floor === 2 ? INTRO2[settings.gender === 'female' ? 'female' : 'male'] : null;
+    const seenKey = two ? 'introSeen2' : 'introSeen';
+    const firstTime = !store.get(seenKey, false);
     showScreen(null); flowOn('intro');
     $('introTrapped').classList.remove('on');
     $('skipAsk').classList.remove('on');
     $('introHint').style.display = firstTime ? 'none' : 'block';
     $('introUnmute').style.display = 'none';
-    v.src = 'intro/intro_' + (settings.gender === 'female' ? 'female' : 'male') + '.mp4?v=1';
+    v.src = two ? two.src : 'intro/intro_' + (settings.gender === 'female' ? 'female' : 'male') + '.mp4?v=1';
+    v.style.transition = 'none'; v.style.opacity = 1;
+    $('introWord').classList.remove('on');
     v.currentTime = 0; v.muted = !settings.sound;
-    let trapped = false, finished = false;
+    let trapped = false, finished = false, watch = 0;
     const trappedVoice = new Audio('intro/trapped.mp3?v=5');   // 쿵 소리 + "너, 돌아갈 수 없어." (한 파일이라 어긋나지 않음)
     const finish = () => {
       if (finished) return; finished = true;
-      store.set('introSeen', true);
-      v.pause(); trappedVoice.pause();
+      store.set(seenKey, true);
+      v.pause(); trappedVoice.pause(); clearInterval(watch);
+      $('introWord').classList.remove('on');
       removeEventListener('keydown', introInput, true);
       $('intro').removeEventListener('click', introInput, true);
       showSplash();
@@ -2830,7 +2838,25 @@
       } else setTimeout(finish, 3800);
       setTimeout(finish, 7000);   // 혹시 소리가 끝나지 않아도 넘어가도록
     };
-    if (settings.mild) {
+    if (two) {
+      // 2층 인트로: 책 위에 "돌아와"(1층 미스터리를 탈출한 학생) / "도와줘"(처음 온 학생·순한 맛), 끝은 서서히 어둡게
+      const soft = settings.mild || isBright();
+      $('introWord').firstElementChild.textContent = !soft && clearedModes.has('mystery') ? '돌아와' : '도와줘';
+      const close = hold => {
+        if (trapped || finished) return; trapped = true;   // 영상이 멈춘 뒤 다시 재생되지 않게
+        v.pause(); $('skipAsk').classList.remove('on'); $('introUnmute').style.display = 'none';
+        setTimeout(() => { v.style.transition = 'opacity 0.9s'; v.style.opacity = 0; $('introWord').classList.remove('on'); }, hold);
+        setTimeout(finish, hold + 1000);
+      };
+      const check = () => {
+        const t = v.currentTime;
+        $('introWord').classList.toggle('on', !trapped ? t >= two.word[0] && t < two.word[1] : $('introWord').classList.contains('on'));
+        if (soft && t >= two.cut) close(900);
+      };
+      v.ontimeupdate = null; watch = setInterval(check, 30);
+      v.onended = () => close(700);
+      v.onerror = () => finish();
+    } else if (settings.mild) {
       v.ontimeupdate = null;
       v.onended = () => setTimeout(finish, 600);
     } else {
@@ -2853,7 +2879,7 @@
         v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
         return;
       }
-      if (store.get('introSeen', false)) finish();
+      if (store.get(seenKey, false)) finish();
       else $('skipAsk').classList.add('on');
     };
     setTimeout(() => {
