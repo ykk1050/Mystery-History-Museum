@@ -336,9 +336,39 @@
     // 2층 입구: 위층에서 새어 나오는 빛
     plane(2.2, 2.8, new THREE.MeshBasicMaterial({ color: 0x050403 }), 10.5, 5.0, D2 - 0.04, Math.PI);
     const upGlow = plane(1.9, 2.6, new THREE.MeshBasicMaterial({ color: 0xffdf9a, transparent: true, opacity: 0.35, depthWrite: false }), 10.5, 4.95, D2 - 0.06, Math.PI);
-    // 쓰러진 판자 (예전에 계단을 막고 있던 것, 부딪히지 않음)
+    // 계단을 막던 판자 2장 (부딪히지 않음). 2층이 열리기 전부터 하던 학생에게는 세워 두었다가 쓰러뜨린다.
+    // 판자마다 아래 끝을 축(pivot)으로 서쪽(로비 쪽)으로 넘어진다: rotation.z 0 = 섬, PI/2 = 누움
     const plankMat = new THREE.MeshLambertMaterial({ color: 0x8a6a40 });
-    [[4.6, 10.75, 0.12], [5.3, 10.6, -0.25]].forEach(([px, pz, r]) => { const pl = box(2.4, 0.05, 0.2, plankMat, px, 0.04, pz); pl.rotation.y = r; });
+    const PLANK_LEAN = -0.1, PLANK_DOWN = Math.PI / 2;
+    const planks = [[2.35, 12.05, 0.1], [2.35, 13.1, -0.12]].map(([px, pz, yaw]) => {
+      const pivot = new THREE.Group(); pivot.position.set(px, 0, pz); pivot.rotation.y = yaw; group.add(pivot);
+      box(0.06, 2.4, 0.42, plankMat, 0, 1.2, 0, pivot);
+      return { pivot, t: -1, hit: false };
+    });
+    function poseOf(p, a) { p.pivot.rotation.z = a; p.pivot.position.y = 0.03 * Math.min(1, a / PLANK_DOWN); }
+    let plankAnim = null;   // { onHit, done }
+    let planksUp = false;   // 서 있는 동안은 계단으로 들어갈 수 없다 (부딪히면 쓰러진다)
+    function setPlanks(up) { plankAnim = null; planksUp = !!up; planks.forEach(p => { p.t = -1; poseOf(p, up ? PLANK_LEAN : PLANK_DOWN); }); }
+    // 쓰러뜨리기: 두 번째 판자는 0.25초 늦게. 바닥에 닿을 때마다 onHit(번호), 다 끝나면 done()
+    function dropPlanks(onHit, done) {
+      plankAnim = { onHit, done }; planksUp = false;
+      planks.forEach((p, i) => { p.t = -i * 0.25; p.hit = false; poseOf(p, PLANK_LEAN); });
+    }
+    // 떨어진 자리에서 피어오르는 먼지
+    const puffMat = () => new THREE.SpriteMaterial({ map: glowT, color: bright ? 0x9c8f78 : 0x8a8070, transparent: true, depthWrite: false, opacity: 0 });
+    const puffs = [];
+    function puffAt(p) {
+      const yaw = p.pivot.rotation.y;
+      for (let k = 0; k < 16; k++) {
+        const s = new THREE.Sprite(puffMat());
+        const along = Math.random() * 2.4;            // 판자 길이 방향(서쪽)으로 흩어 둔다
+        const x = p.pivot.position.x - along * Math.cos(yaw), z = p.pivot.position.z + along * Math.sin(yaw);
+        const a = Math.random() * Math.PI * 2, v = 0.6 + Math.random() * 1.2;
+        s.position.set(x, 0.15, z); group.add(s);
+        puffs.push({ s, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 0.4 + Math.random() * 0.6, age: 0, life: 1.1 + Math.random() * 0.6, size: 0.5 + Math.random() * 0.5 });
+      }
+    }
+    let upFlash = 0;   // 판자가 쓰러진 뒤 2층 입구 빛이 확 밝아짐
     // 안내판
     const upC = cnv(512, 400), cx = upC.getContext('2d');
     cx.fillStyle = '#8fb8ac'; cx.fillRect(0, 0, 512, 400); cx.fillStyle = '#14201c'; cx.fillRect(16, 16, 480, 368);
@@ -539,7 +569,33 @@
       const pulse = 0.5 + 0.5 * Math.sin(t * (last && last.open ? 2.2 : 1.1));
       mysLight.intensity = (bright ? 0.35 : 0.6) + pulse * (bright ? 0.2 : 0.7);
       mysGlow.material.opacity = (bright ? 0.12 : 0.25) + pulse * 0.25;
-      upGlow.material.opacity = (bright ? 0.5 : 0.28) + 0.08 * Math.sin(t * 1.7);
+      upGlow.material.opacity = Math.min(1, (bright ? 0.5 : 0.28) + 0.08 * Math.sin(t * 1.7) + upFlash * 0.6);
+      upGlow.scale.setScalar(1 + upFlash * 0.15);
+      if (upFlash > 0) upFlash = Math.max(0, upFlash - dt * 0.6);
+      if (plankAnim) {
+        let busy = false;
+        planks.forEach((p, i) => {
+          p.t += dt;
+          if (p.t < 0) { busy = true; return; }
+          const FALL = 0.6;
+          if (p.t < FALL) {                       // 점점 빨라지며 넘어짐
+            const k = p.t / FALL; poseOf(p, PLANK_LEAN + (PLANK_DOWN - PLANK_LEAN) * k * k); busy = true;
+          } else if (p.t < FALL + 0.45) {         // 바닥에 닿아 두 번 튀고 멈춤
+            if (!p.hit) { p.hit = true; puffAt(p); plankAnim.onHit && plankAnim.onHit(i); }
+            const b = (p.t - FALL) / 0.45;
+            poseOf(p, PLANK_DOWN - Math.abs(Math.sin(b * Math.PI * 2)) * 0.12 * (1 - b)); busy = true;
+          } else poseOf(p, PLANK_DOWN);
+        });
+        if (!busy) { const d = plankAnim.done; plankAnim = null; upFlash = 1; d && d(); }
+      }
+      for (let i = puffs.length - 1; i >= 0; i--) {
+        const q = puffs[i]; q.age += dt;
+        if (q.age >= q.life) { group.remove(q.s); q.s.material.dispose(); puffs.splice(i, 1); continue; }
+        const k = q.age / q.life, slow = Math.exp(-q.age * 2.5);
+        q.s.position.x += q.vx * slow * dt; q.s.position.z += q.vz * slow * dt; q.s.position.y += q.vy * slow * dt;
+        q.s.scale.setScalar(q.size * (0.6 + k * 1.6));
+        q.s.material.opacity = 0.7 * (k < 0.15 ? k / 0.15 : 1 - k);
+      }
     }
 
     /* ---------- 충돌·통로 들어가기 ---------- */
@@ -555,6 +611,7 @@
         }
       }
       // 2층 계단: 서쪽 끝으로 들어와 걸어 올라가면 2층으로 (옆면으로는 들어올 수 없다)
+      if (planksUp && x > 1.9 - R && x < 9.6 && z > 11.2) return { x: 1.9 - R - 0.01, z, enter: null, touch: 'planks' };
       if (x > 1.9 - R && x < 9.6 && z > 11.2) {
         return { x, z: Math.max(11.7, Math.min(D2 - R - 0.1, z)), y: Math.max(0, (x - 2.5) * 0.5), enter: x > 5.4 ? 'up' : null, touch: null };
       }
@@ -598,7 +655,8 @@
     }
 
     return {
-      group, pickables, setTheme, refresh, update, collide, spawn, setBoard,
+      group, pickables, setTheme, refresh, update, collide, spawn, setBoard, setPlanks, dropPlanks,
+      plankView: () => ({ from: { x: -1.0, z: 6.0 }, at: { x: 7.5, z: 13.2 }, atTall: { x: 4.6, z: 12.9 } }),   // 판자 연출: 이 자리에 서서 판자와 계단 위를 함께 본다
       signCanvas: i => signs[i].c, mapCanvas: () => mapC, holePos
     };
   }

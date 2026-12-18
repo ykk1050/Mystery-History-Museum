@@ -2267,6 +2267,8 @@
     $('crosshair').style.display = isTouch ? 'none' : 'block';
     S.mode = 'play';
     fadeTo(0, 1000);
+    if (S.cut) { S.cut = null; lobby1.setPlanks(stairNews); }
+    if (stairNews && S.floor === 1) setTimeout(playStairNews, fromMode ? 1800 : 6600);   // 판자 연출을 아직 못 봤으면 (처음 들어올 땐 안내 글이 끝난 뒤)
   }
   // 층 옮기기: 위로 가면 그 층의 내려가는 계단 앞, 아래로 가면 그 층의 올라가는 계단 앞에 선다
   function changeFloor(to) {
@@ -2276,6 +2278,7 @@
     $('hint').classList.remove('on');
     SFX.whoosh();
     const land = () => {
+      if (to === 1 && stairNews) { stairNews = false; store.set('stairNews', true); lobby1.setPlanks(false); }   // 2층에서 내려왔으면 판자는 이미 쓰러져 있다
       useFloor(to); goLobby(null);
       const sp = lobby.spawn(up ? 'down' : 'up');
       S.lx = sp.x; S.lz = sp.z; S.yaw = sp.yaw;
@@ -2365,6 +2368,7 @@
     }
     S.touchCool = Math.max(0, (S.touchCool || 0) - dt);
     S.chainCool = Math.max(0, (S.chainCool || 0) - dt);
+    if (r.touch === 'planks') { r.touch = null; playStairNews(); }   // 서 있는 판자에 부딪히면 그때 쓰러진다
     if (r.touch && r.touch !== 'stair' && r.touch !== 'secret' && input && !S.chainCool) { S.chainCool = 1.5; SFX.chain(); }
     if (r.touch && input && !S.touchCool) {
       S.touchCool = 3;
@@ -2605,9 +2609,6 @@
       fadeTo(1, 500).then(() => {
         goLobby(null);
         setTimeout(() => showHint(S.floor === 3 ? '3층입니다. 통로로 걸어 들어가면 전시관으로 이동해요 (프로토타입)' : S.floor === 2 ? '2층입니다. 통로로 걸어 들어가면 재현 거리 전시관으로 이동해요' : '통로로 걸어 들어가면 그 시대의 전시실로 이동해요', 5000), 1200);
-        // 2층이 열리기 전부터 하던 학생에게 한 번: 계단을 막던 판자가 쓰러졌다
-        const news = S.floor === 1 && stairNews; stairNews = false; store.set('stairNews', true);
-        if (news) setTimeout(() => { if (S.floor === 1 && S.place === 'lobby') { SFX.clunk(); showHint('쿵… 2층 계단을 막던 판자가 쓰러졌다.', 4500); } }, 6600);
         setTimeout(scaryTip, 1300);
       });
     };
@@ -2682,7 +2683,9 @@
     const sway = Math.sin(S.bob * 0.5) * (moving ? 0.03 : 0);
     camera.rotation.set(-S.pitch, S.yaw, 0);
     if (inLobby) {
+      if (S.cut && S.mode === 'cut') { updateStairCut(dt); camera.rotation.set(-S.pitch, S.yaw, 0); }
       camera.position.set(lobbyX() + S.lx + sway * Math.cos(S.yaw), EYE + bobY + (S.ly || 0), S.lz - sway * Math.sin(S.yaw));
+      if (S.shake > 0) { camera.position.add(new THREE.Vector3((Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.06, 0)); S.shake -= dt; }
       lantern.position.set(lobbyX() + S.lx - Math.sin(S.yaw) * 1.2, 2.6 + (S.ly || 0), S.lz - Math.cos(S.yaw) * 1.2);
       lobby.update(dt, now / 1000);
       lantern.intensity = S.lanternBase || 1;
@@ -2870,6 +2873,40 @@
   let arriveSeen = store.get('arriveSeen', false);    // 2층에 가 본 적이 있는지
   let guideSeen = store.get('f2Guide', false);        // 2층 안내를 본 적이 있는지
   let stairNews = store.get('introSeen', false) && !store.get('stairNews', false);   // 2층이 열리기 전부터 하던 학생
+  /* 2층이 열리기 전부터 하던 학생에게 한 번: 계단을 막던 판자가 쓰러진다 (약 3초)
+     판자가 잘 보이는 자리로 물러서며 계단 쪽으로 고개를 돌림 → 판자 2장이 차례로 쓰러짐(화면 흔들림·먼지) → 2층 입구 빛이 밝아짐 → 글
+     1층 로비에서 자유롭게 움직이는 중이 아니면 다음 기회(로비로 돌아올 때)로 미룬다 */
+  function playStairNews() {
+    if (!stairNews || S.mode !== 'play' || S.floor !== 1 || S.place !== 'lobby' || S.entering) return;
+    stairNews = false; store.set('stairNews', true);
+    S.mode = 'cut'; Object.keys(keys).forEach(k => { keys[k] = false; });
+    const v = lobby1.plankView();
+    if (camera.aspect < 1) v.at = v.atTall;   // 세로 화면은 시야가 좁아 판자 쪽으로 더 돌린다
+    const dx = v.at.x - v.from.x, dz = v.at.z - v.from.z;
+    let to = Math.atan2(-dx, -dz);
+    while (to - S.yaw > Math.PI) to -= Math.PI * 2;
+    while (to - S.yaw < -Math.PI) to += Math.PI * 2;
+    S.cut = { t: 0, fromYaw: S.yaw, toYaw: to, fromPitch: S.pitch, toPitch: -0.04, fx: S.lx, fz: S.lz, tx: v.from.x, tz: v.from.z, dropped: false };
+    // 멀리 있으면 기둥·안내도를 뚫고 미끄러지지 않게 잠깐 어두워진 사이에 그 자리로 옮긴다
+    if (Math.hypot(v.from.x - S.lx, v.from.z - S.lz) > 1.5) {
+      const c = S.cut; c.wait = true;
+      fadeTo(1, 350).then(() => { if (S.cut !== c) return; S.lx = c.fx = c.tx; S.lz = c.fz = c.tz; c.wait = false; fadeTo(0, 450); });
+    }
+  }
+  function updateStairCut(dt) {
+    const c = S.cut; if (c.wait) return;
+    c.t += dt;
+    const k = Math.min(1, c.t / 0.9), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    S.yaw = c.fromYaw + (c.toYaw - c.fromYaw) * e; S.pitch = c.fromPitch + (c.toPitch - c.fromPitch) * e;
+    S.lx = c.fx + (c.tx - c.fx) * e; S.lz = c.fz + (c.tz - c.fz) * e; S.ly = 0;   // 판자가 잘 보이는 자리로 물러선다
+    if (c.t >= 1.0 && !c.dropped) {
+      c.dropped = true;
+      lobby1.dropPlanks(() => { SFX.clunk(); S.shake = 0.3; }, () => {
+        showHint('쿵… 2층 계단을 막던 판자가 쓰러졌다.', 4500);
+        setTimeout(() => { if (S.mode === 'cut') S.mode = 'play'; S.cut = null; }, 600);
+      });
+    }
+  }
   /* 인트로 3가지
      one    1층 인트로: 1층 미스터리를 아직 탈출하지 못한 학생이 접속할 때
      two    2층 인트로: 탈출한 학생이 접속할 때와 탈출한 직후 (끝나면 2층)
@@ -3196,6 +3233,7 @@
     lobby2 = LOBBY2.build({ THREE, tex, ART, ROOMS: ROOMS2, X0: LX2, drawPage, pageName: i => PAGE_NAMES[i] });
     lobby3 = LOBBY2.build({ THREE, tex, ART, ROOMS: ROOMS3, X0: LX3, floor: 3, short: window.SHORT3 });
     [lobby1, lobby2, lobby3].forEach(l => { scene.add(l.group); l.pickables.forEach(p => pickables.push(p)); });
+    lobby1.setPlanks(stairNews);   // 아직 판자가 쓰러지는 걸 못 본 학생이면 계단 앞에 세워 둔다
     lobby1.setBoard(BOARD.cached(), BOARD.enabled());
     // 1층 미스터리를 탈출한 학생은 2층에서, 나머지는 1층에서 시작한다 (?floor= 는 점검·교사용)
     useFloor({ 1: 1, 2: 2, 3: 3 }[params.get('floor')] || (isBack() ? 2 : 1));
@@ -3223,6 +3261,7 @@
     outro: () => playOutro(showEnding),   // 탈출 영상부터 보기 (점검용)
     ending: () => showEnding(),   // 탈출 화면 바로 보기 (점검용)
     lobby: () => goLobby(null),
+    planks() { stairNews = true; lobby1.setPlanks(true); setTimeout(playStairNews, 800); },   // 판자 연출 다시 보기 (점검용, 기록은 '봤음'으로 남음)
     guidePos: () => Object.assign({}, GUIDE),   // 안내원 자리 (점검용)
     // 전시실별 유령·검은 그림자 모습을 한 장에 (점검용)
     chaseSheet() {
