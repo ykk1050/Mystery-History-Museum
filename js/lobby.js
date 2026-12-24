@@ -21,6 +21,46 @@
     for (let i = 0; i < n; i++) { ctx.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${a * r()})`; ctx.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
   }
 
+  const stars = n => n <= 5 ? '★'.repeat(n) : '★×' + n;
+  // 정복자(탈출자) 명단판 그림 (1층·2층 로비가 같이 쓴다)
+  function plaqueArt(c, { mys, title, rows, on, bright, FONT, SANS }) {
+    const x = c.getContext('2d'), W = c.width, H = c.height, who = mys ? '탈출자' : '정복자';
+    x.fillStyle = bright ? '#fbf3df' : (mys ? '#1a0d0a' : '#17110c'); x.fillRect(0, 0, W, H);
+    x.strokeStyle = bright ? '#b08848' : (mys ? '#8a3a26' : '#8a6c3c'); x.lineWidth = 8; x.strokeRect(8, 8, W - 16, H - 16);
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    // 위: 전시관 이름(미스터리는 박물관 이름) / 아래: 정복자(탈출자) 명단
+    let fs = 44; do { x.font = `700 ${fs}px ${FONT}`; fs -= 2; } while (x.measureText(title).width > W - 60 && fs > 24);
+    x.fillStyle = bright ? '#3a2c1a' : '#f0e2bd'; x.fillText(title, W / 2, 66);
+    x.fillStyle = bright ? '#9a5d10' : (mys ? '#ff9a7a' : '#e8c547'); x.font = `700 32px ${FONT}`; x.fillText(`${who} 명단`, W / 2, 110);
+    x.fillStyle = bright ? '#6d5a3a' : '#9a8458'; x.font = `500 22px ${SANS}`;
+    x.fillText(!on ? '명단 준비 중' : `${who} ${rows.length}명`, W / 2, 142);
+    x.strokeStyle = bright ? '#d6c4a0' : '#3a2f1f'; x.lineWidth = 2; x.beginPath(); x.moveTo(36, 158); x.lineTo(W - 36, 158); x.stroke();
+    if (on && !rows.length) {
+      x.fillStyle = bright ? '#6d5a3a' : '#8a7a5c'; x.font = `500 28px ${FONT}`;
+      x.fillText(`아직 ${who}가 없습니다`, W / 2, 340);
+    }
+    rows.slice(0, Math.floor((H - 280) / 60) + 1).forEach((r, k) => {
+      const y = 200 + k * 60;
+      x.textAlign = 'left'; x.fillStyle = bright ? '#9a8458' : '#8a7a5c'; x.font = `700 24px ${SANS}`; x.fillText(String(k + 1), 34, y);
+      const st = stars(r.c);
+      x.font = `700 24px ${SANS}`; const sw = x.measureText(st).width;
+      x.textAlign = 'right'; x.fillStyle = '#f2c230'; x.fillText(st, W - 30, y);
+      // 긴 닉네임은 글자를 조금 줄이고, 그래도 길면 두 줄로
+      let fs = 26; const maxW = W - 30 - sw - 16 - 70;
+      do { x.font = `500 ${fs}px ${FONT}`; fs -= 1; } while (x.measureText(r.n).width > maxW && fs > 21);
+      x.textAlign = 'left'; x.fillStyle = bright ? '#2d241a' : '#f0e2bd';
+      if (x.measureText(r.n).width <= maxW) x.fillText(r.n, 70, y);
+      else {
+        const w = r.n.split(' '); let cut = Math.ceil(w.length / 2);
+        x.font = `500 21px ${FONT}`;
+        while (cut > 1 && x.measureText(w.slice(0, cut).join(' ')).width > maxW) cut--;
+        x.fillText(w.slice(0, cut).join(' '), 70, y - 13, maxW); x.fillText(w.slice(cut).join(' '), 70, y + 13, maxW);
+      }
+    });
+    x.textAlign = 'center'; x.fillStyle = bright ? '#7a6548' : '#9a8458'; x.font = `500 22px ${SANS}`;
+    x.fillText('눌러서 전체 보기 · 닉네임 찾기', W / 2, H - 34);
+  }
+
   // 문을 가로지르는 쇠사슬과 자물쇠
   function drawChains(x, W, H, y0, y1) {
     x.save();
@@ -482,48 +522,11 @@
       plaques.push({ mode: 'mystery', c, t });
     }
     let boardData = null, boardOn = false;
-    const stars = n => n <= 5 ? '★'.repeat(n) : '★×' + n;
-    function drawPlaque(pq, bright) {
-      const x = pq.c.getContext('2d'), W = pq.c.width, H = pq.c.height;
-      const mys = pq.mode === 'mystery', who = mys ? '탈출자' : '정복자';
-      x.fillStyle = bright ? '#fbf3df' : (mys ? '#1a0d0a' : '#17110c'); x.fillRect(0, 0, W, H);
-      x.strokeStyle = bright ? '#b08848' : (mys ? '#8a3a26' : '#8a6c3c'); x.lineWidth = 8; x.strokeRect(8, 8, W - 16, H - 16);
-      x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-      // 위: 전시관 이름(미스터리는 박물관 이름) / 아래: 정복자(탈출자) 명단
-      const title = mys ? '미스터리 역사 박물관' : (ROOMS[+pq.mode.slice(3)] || {}).name || '';
-      let fs = 44; do { x.font = `700 ${fs}px ${FONT}`; fs -= 2; } while (x.measureText(title).width > W - 60 && fs > 24);
-      x.fillStyle = bright ? '#3a2c1a' : '#f0e2bd'; x.fillText(title, W / 2, 66);
-      x.fillStyle = bright ? '#9a5d10' : (mys ? '#ff9a7a' : '#e8c547'); x.font = `700 32px ${FONT}`; x.fillText(`${who} 명단`, W / 2, 110);
-      const rows = (boardData && boardData[pq.mode]) || [];
-      x.fillStyle = bright ? '#6d5a3a' : '#9a8458'; x.font = `500 22px ${SANS}`;
-      x.fillText(!boardOn ? '명단 준비 중' : `${who} ${rows.length}명`, W / 2, 142);
-      x.strokeStyle = bright ? '#d6c4a0' : '#3a2f1f'; x.lineWidth = 2; x.beginPath(); x.moveTo(36, 158); x.lineTo(W - 36, 158); x.stroke();
-      if (boardOn && !rows.length) {
-        x.fillStyle = bright ? '#6d5a3a' : '#8a7a5c'; x.font = `500 28px ${FONT}`;
-        x.fillText(`아직 ${who}가 없습니다`, W / 2, 340);
-      }
-      rows.slice(0, Math.floor((H - 280) / 60) + 1).forEach((r, k) => {
-        const y = 200 + k * 60;
-        x.textAlign = 'left'; x.fillStyle = bright ? '#9a8458' : '#8a7a5c'; x.font = `700 24px ${SANS}`; x.fillText(String(k + 1), 34, y);
-        const st = stars(r.c);
-        x.font = `700 24px ${SANS}`; const sw = x.measureText(st).width;
-        x.textAlign = 'right'; x.fillStyle = '#f2c230'; x.fillText(st, W - 30, y);
-        // 긴 닉네임은 글자를 조금 줄이고, 그래도 길면 두 줄로
-        let fs = 26; const maxW = W - 30 - sw - 16 - 70;
-        do { x.font = `500 ${fs}px ${FONT}`; fs -= 1; } while (x.measureText(r.n).width > maxW && fs > 21);
-        x.textAlign = 'left'; x.fillStyle = bright ? '#2d241a' : '#f0e2bd';
-        if (x.measureText(r.n).width <= maxW) x.fillText(r.n, 70, y);
-        else {
-          const w = r.n.split(' '); let cut = Math.ceil(w.length / 2);
-          x.font = `500 21px ${FONT}`;
-          while (cut > 1 && x.measureText(w.slice(0, cut).join(' ')).width > maxW) cut--;
-          x.fillText(w.slice(0, cut).join(' '), 70, y - 13, maxW); x.fillText(w.slice(cut).join(' '), 70, y + 13, maxW);
-        }
-      });
-      x.textAlign = 'center'; x.fillStyle = bright ? '#7a6548' : '#9a8458'; x.font = `500 22px ${SANS}`;
-      x.fillText('눌러서 전체 보기 · 닉네임 찾기', W / 2, H - 34);
+    const drawPlaque = (pq, bright) => {
+      const mys = pq.mode === 'mystery';
+      plaqueArt(pq.c, { mys, title: mys ? '미스터리 역사 박물관' : (ROOMS[+pq.mode.slice(3)] || {}).name || '', rows: (boardData && boardData[pq.mode]) || [], on: boardOn, bright, FONT, SANS });
       pq.t.needsUpdate = true;
-    }
+    };
     function setBoard(data, on) {
       boardData = data; boardOn = !!on;
       plaques.forEach(pq => drawPlaque(pq, bright));
@@ -661,5 +664,5 @@
     };
   }
 
-  window.LOBBY = { build, SHORT };
+  window.LOBBY = { build, SHORT, plaqueArt };
 })();

@@ -20,9 +20,13 @@
   const myNicks = () => store.get('myNicks', []);          // [{ id, n }]
   const isMine = id => myNicks().some(m => m.id === id);
   let modes = [], hooks = {};
-  const isMys = id => id === 'mystery';
-  const listName = m => isMys(m.id) ? '미스터리 역사 박물관 탈출자 명단' : `「${m.name}」 정복자 명단`;
+  const isMys = id => id === 'mystery' || id === 'f2mystery';   // 층의 마지막 방은 '탈출자'
+  const mysName = id => id === 'f2mystery' ? '「끝나지 않는 거리」' : '미스터리 역사 박물관';
+  const listName = m => isMys(m.id) ? `${mysName(m.id)} 탈출자 명단` : `「${m.name}」 정복자 명단`;
   let board = store.get('boardCache', null);               // { mode: [{ id, n, c, t }] }
+
+  // 2층 명단은 서버를 새로 배포한 뒤부터: 받은 명단에 그 전시실 자리가 있어야 켜진다
+  const supports = id => enabled() && (test || !/^f\d/.test(id) || !!(board && board[id]));
 
   /* ---------- 서버 (진짜 / 가짜) ---------- */
   const mock = {
@@ -80,12 +84,12 @@
   let lastKey = null;   // 이미 이름을 올린 탈출 (같은 탈출로 두 번 올리지 않게)
   function openRegister(modeId, clearKey) {
     const m = modes.find(x => x.id === modeId); if (!m) return;
-    if (!enabled()) return;
+    if (!supports(m.id)) return;
     reg = { mode: m.id, name: m.name, pick: [null, null, null, null], step: 0, avail: null, busy: false, done: clearKey != null && clearKey === lastKey, key: clearKey };
     $('nickSkip').textContent = reg.done ? '닫기' : '다음에 할게요';
     hooks.onOpen && hooks.onOpen();
     $('nickTitle').textContent = isMys(m.id) ? '탈출자 명단에 이름 올리기' : '정복자 명단에 이름 올리기';
-    $('nickSub').innerHTML = isMys(m.id) ? '미스터리 역사 박물관을 탈출했어요! 탈출자 명단에 이름을 올릴까요?'
+    $('nickSub').innerHTML = isMys(m.id) ? `${mysName(m.id)}${m.id === 'mystery' ? '을' : '를'} 탈출했어요! 탈출자 명단에 이름을 올릴까요?`
       : `「${esc(m.name)}」을(를) 탈출했어요! 정복자 명단에 이름을 올릴까요?`;
     $('nickMsg').className = 'nick-msg'; $('nickMsg').textContent = reg.done ? '이번 탈출은 이미 정복자 명단에 올렸어요.' : '';
     renderMine(); renderSlots(); renderWords(); renderState();
@@ -206,12 +210,13 @@
     const all = $('conqAll').checked;
     const box = $('conqList');
     if (!enabled()) { box.innerHTML = `<p class="conq-empty">정복자 명단이 아직 연결되지 않았어요.<br>(선생님 설정이 필요해요)</p>`; $('conqFoot').textContent = ''; return; }
+    if (board && !supports(listMode)) { box.innerHTML = `<p class="conq-empty">이 명단은 아직 준비 중이에요.</p>`; $('conqFoot').textContent = ''; return; }
     if (!board) { box.innerHTML = `<p class="conq-empty">명단을 불러오는 중…</p>`; return; }
     const match = r => !q || r.n.includes(q);
     if (all && q) {
       const hits = [];
       modes.forEach(m => (board[m.id] || []).forEach(r => { if (match(r)) hits.push({ m, r }); }));
-      box.innerHTML = hits.length ? hits.map(({ m, r }) => `<div class="conq-row${isMine(r.id) ? ' mine' : ''}"><span class="cn">${esc(r.n)}</span><span class="cm">${esc(isMys(m.id) ? '미스터리 역사 박물관 탈출' : m.name)}</span><span class="stars">${stars(r.c)}</span></div>`).join('')
+      box.innerHTML = hits.length ? hits.map(({ m, r }) => `<div class="conq-row${isMine(r.id) ? ' mine' : ''}"><span class="cn">${esc(r.n)}</span><span class="cm">${esc(isMys(m.id) ? mysName(m.id) + ' 탈출' : m.name)}</span><span class="stars">${stars(r.c)}</span></div>`).join('')
         : `<p class="conq-empty">“${esc(q)}”이(가) 들어간 정복자가 없어요.</p>`;
       $('conqFoot').textContent = `모든 전시실에서 ${hits.length}명 찾음`;
       return;
@@ -234,6 +239,6 @@
     $('conqPop').addEventListener('keydown', e => e.stopPropagation());
   }
 
-  window.BOARD = { init, refresh, openRegister, openList, enabled, cached: () => board, stars, isMine, mine: myNicks,
+  window.BOARD = { init, refresh, openRegister, openList, enabled, supports, cached: () => board, stars, isMine, mine: myNicks,
     registered: key => key != null && key === lastKey };   // 이번 탈출로 이미 이름을 올렸는지
 })();

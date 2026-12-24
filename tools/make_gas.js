@@ -16,7 +16,10 @@ const code = `/* 미스터리 역사 박물관 ─ 정복자 명단 (구글 스�
    부적절하다고 생각되는 줄은 시트에서 지우면 명단에서 사라집니다. */
 const SIZES = ${JSON.stringify(sizes)};
 const WORDS = ${JSON.stringify(window.NICK.STEPS.map(s => W[s.key]))};
-const MODES = ['mystery', 'era0', 'era1', 'era2', 'era3', 'era4', 'era5', 'era6', 'era7', 'era8'];
+// 1층: mystery·era0~8 / 2층: f2mystery(끝나지 않는 거리)·f2era0~7 / 3층: 나중에 열 때 다시 배포하지 않도록 미리 넣어 둠
+const MODES = ['mystery', 'era0', 'era1', 'era2', 'era3', 'era4', 'era5', 'era6', 'era7', 'era8',
+  'f2mystery', 'f2era0', 'f2era1', 'f2era2', 'f2era3', 'f2era4', 'f2era5', 'f2era6', 'f2era7',
+  'f3mystery', 'f3era0', 'f3era1', 'f3era2', 'f3era3', 'f3era4', 'f3era5', 'f3era6', 'f3era7'];
 // 별 부풀리기 막기: 같은 닉네임·같은 기기는 이 시간(초)이 지나야 다시 올릴 수 있다 (전시실 하나를 탈출하는 데 걸리는 가장 짧은 시간보다 짧게)
 const MIN_GAP = 120;
 

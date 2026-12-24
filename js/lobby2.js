@@ -140,6 +140,27 @@
       mapT.needsUpdate = true;
     }
 
+    /* 정복자 명단판 (2층만): 통로마다 문 옆 벽에 / 「끝나지 않는 거리」 탈출자 명단은 가운데 받침대의 안내도 반대편에 */
+    const plaques = [], frameMat = new THREE.MeshLambertMaterial({ color: 0x24403a });
+    let boardData = null, boardOn = false;
+    if (F2) {
+      const add = (mode, c, m) => { m.userData.lobby = 'plaque'; m.userData.mode = mode; pickables.push(m); plaques.push({ mode, c, t: m.material.map }); };
+      passages.forEach(p => {
+        const x = p.cx - p.tx * 2.35, z = p.cz - p.tz * 2.35, ry = ryOf(p.nx, p.nz), c = cnv(512, 660);
+        add('f2era' + p.i, c, plane(1.45, 1.87, new THREE.MeshBasicMaterial({ map: tex(c) }), x + p.nx * 0.07, 1.75, z + p.nz * 0.07, ry));
+        const f = box(1.6, 2.02, 0.06, frameMat, x + p.nx * 0.03, 1.75, z + p.nz * 0.03); f.rotation.y = ry;
+      });
+      const c = cnv(768, 676), m = plane(1.5, 1.32, new THREE.MeshBasicMaterial({ map: tex(c) }), 0, 1.35, -0.42, Math.PI);
+      m.rotation.order = 'YXZ'; m.rotation.x = -0.55; add('f2mystery', c, m);
+    }
+    function drawPlaques(bright) {
+      plaques.forEach(pq => {
+        const mys = pq.mode === 'f2mystery';
+        window.LOBBY.plaqueArt(pq.c, { mys, title: mys ? '끝나지 않는 거리' : roomName(ROOMS[+pq.mode.slice(5)]), rows: (boardData && boardData[pq.mode]) || [], on: boardOn, bright, FONT, SANS });
+        pq.t.needsUpdate = true;
+      });
+    }
+
     /* 남쪽 벽: 기록장, 내려가는 계단 */
     const boardC = cnv(1024, 560), boardT = tex(boardC);
     const board = plane(5.0, 2.74, new THREE.MeshBasicMaterial({ map: boardT }), 0, 2.4, D2 - 0.13, Math.PI);
@@ -251,6 +272,7 @@
       trimMat.color.setHex(bright ? 0x6f9184 : 0x24302b);
       pillarMat.color.setHex(bright ? 0xeef2e6 : 0x5a6258);
       if (last) refresh(last);
+      drawPlaques(bright);
     }
     function refresh(st) {
       last = st;
@@ -287,7 +309,7 @@
         return { x: 0, z: -D2 + 1.6, yaw: Math.PI };
       return { x: DOWN.x + 2.5, z: D2 - 2.4, yaw: 0 };   // 내려가는 계단 옆 (뒷걸음해도 바로 내려가지 않는 자리)
     }
-    return { group, pickables, setTheme, refresh, update() {}, collide, spawn, setBoard() {}, signCanvas: i => signs[i].c, mapCanvas: () => mapC, bookCanvas: () => bookC };
+    return { group, pickables, setTheme, refresh, update() {}, collide, spawn, setBoard(d, on) { boardData = d; boardOn = !!on; drawPlaques(bright); }, signCanvas: i => signs[i].c, mapCanvas: () => mapC, bookCanvas: () => bookC };
   }
   window.LOBBY2 = { build, BOOK };
 })();

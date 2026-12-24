@@ -1724,6 +1724,7 @@
     setTimeout(() => window.addEventListener('keydown', onKey), 300);
   }
 
+  const canRegister = m => !PREVIEW && m.floor !== 3 && BOARD.supports(m.id);   // 3층 명단은 아직 없다
   function showEnding() {
     S.mode = 'ending';
     SFX.exitBell();
@@ -1759,7 +1760,7 @@
     if (scare) setTimeout(() => { if (S.mode === 'ending') playMeetAgain(); }, 2600);
     // 정복자 명단에 이름 올리기 (탈출할 때마다 한 번)
     S.clearKey = m.id + ':' + Date.now();
-    const canReg = BOARD.enabled() && !list2F && !PREVIEW;   // 2층 명단은 아직 없다
+    const canReg = canRegister(m);
     $('nickBtn').style.display = canReg ? '' : 'none';
     $('nickBtn').textContent = m.room == null ? '탈출자 명단에 올리기' : '정복자 명단에 올리기';
     if (canReg) setTimeout(() => { if (S.mode === 'ending') BOARD.openRegister(m.id, S.clearKey); }, scare ? 8200 : 1500);
@@ -2168,7 +2169,7 @@
     $('skipRegNo').onclick = () => { if (!needCheck()) return; close(); BOARD.openRegister(S.gameMode, S.clearKey); };
   }
   $('lobbyBtn').onclick = () => {
-    if (BOARD.enabled() && !PREVIEW && !curMode().floor && !BOARD.registered(S.clearKey) && !S.skipRegOk) return askSkipRegister(() => { S.skipRegOk = true; $('lobbyBtn').onclick(); });
+    if (canRegister(curMode()) && !BOARD.registered(S.clearKey) && !S.skipRegOk) return askSkipRegister(() => { S.skipRegOk = true; $('lobbyBtn').onclick(); });
     S.skipRegOk = false;
     fadeEl.style.opacity = 1;
     if (curMode().last) {   // 끝나지 않는 거리 탈출: 2층 로비의 숨은 문 앞으로, 문 너머에서 3층의 빛이 새어 나온다
@@ -2196,11 +2197,12 @@
   $('nickBtn').onclick = () => BOARD.openRegister(S.gameMode, S.clearKey);
   // 정복자 명단 창이 떠 있는 동안은 움직이지 않는다
   let boardPrev = 'play';
+  function setBoards(b) { if (lobby1) { lobby1.setBoard(b, BOARD.enabled()); lobby2.setBoard(b, BOARD.supports('f2mystery')); } }
   BOARD.init({
-    modes: MODES.filter(m => !m.floor).map(m => ({ id: m.id, name: m.name })),
+    modes: MODES.filter(m => m.floor !== 3).map(m => ({ id: m.id, name: m.name })),
     onOpen: () => { if (S.mode !== 'board') boardPrev = S.mode; S.mode = 'board'; keys.fwd = keys.back = keys.run = false; },
     onClose: () => { S.mode = boardPrev; },
-    onBoard: b => { if (lobby1) lobby1.setBoard(b, BOARD.enabled()); }
+    onBoard: b => setBoards(b)
   });
 
   $('controlsInfo').innerHTML = isTouch
@@ -2260,7 +2262,7 @@
     document.body.classList.remove('tense');
     hideSubtitle(); stopTalk();
     lobbyRefresh(); applyTheme(); updateHelpHud();
-    BOARD.refresh().then(b => lobby1.setBoard(b, BOARD.enabled()));
+    BOARD.refresh().then(setBoards);
     showScreen(null);
     $('hud').classList.add('on'); $('touch').classList.add('on');
     $('lookHint').style.display = isTouch ? '' : 'none';
@@ -3234,7 +3236,7 @@
     lobby3 = LOBBY2.build({ THREE, tex, ART, ROOMS: ROOMS3, X0: LX3, floor: 3, short: window.SHORT3 });
     [lobby1, lobby2, lobby3].forEach(l => { scene.add(l.group); l.pickables.forEach(p => pickables.push(p)); });
     lobby1.setPlanks(stairNews);   // 아직 판자가 쓰러지는 걸 못 본 학생이면 계단 앞에 세워 둔다
-    lobby1.setBoard(BOARD.cached(), BOARD.enabled());
+    setBoards(BOARD.cached());
     // 1층 미스터리를 탈출한 학생은 2층에서, 나머지는 1층에서 시작한다 (?floor= 는 점검·교사용)
     useFloor({ 1: 1, 2: 2, 3: 3 }[params.get('floor')] || (isBack() ? 2 : 1));
     // 처음 안내 창 뒤로는 로비가 보인다
