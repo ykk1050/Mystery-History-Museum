@@ -33,9 +33,10 @@
     x.fillStyle = bright ? '#3a2c1a' : '#f0e2bd'; x.fillText(title, W / 2, 66);
     x.fillStyle = bright ? '#9a5d10' : (mys ? '#ff9a7a' : '#e8c547'); x.font = `700 32px ${FONT}`; x.fillText(`${who} 명단`, W / 2, 110);
     x.fillStyle = bright ? '#6d5a3a' : '#9a8458'; x.font = `500 22px ${SANS}`;
-    x.fillText(!on ? '명단 준비 중' : `${who} ${rows.length}명`, W / 2, 142);
+    const loading = on && !rows.length && !window.BOARD.fresh();   // 아직 못 받았으면 '0명'이라고 하지 않는다
+    x.fillText(!on ? '명단 준비 중' : loading ? '명단을 불러오는 중…' : `${who} ${rows.length}명`, W / 2, 142);
     x.strokeStyle = bright ? '#d6c4a0' : '#3a2f1f'; x.lineWidth = 2; x.beginPath(); x.moveTo(36, 158); x.lineTo(W - 36, 158); x.stroke();
-    if (on && !rows.length) {
+    if (on && !loading && !rows.length) {
       x.fillStyle = bright ? '#6d5a3a' : '#8a7a5c'; x.font = `500 28px ${FONT}`;
       x.fillText(`아직 ${who}가 없습니다`, W / 2, 340);
     }

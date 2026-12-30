@@ -67,12 +67,25 @@
     const r = await fetch(url + q);
     return r.json();
   }
+  // 명단 받기. 못 받으면 마지막으로 받은 명단을 그대로 두고, 받을 때까지 간격을 늘려 가며 다시 시도한다
+  const RETRY = [4, 8, 15, 30, 60], LIST_WAIT = 20;   // 초
+  let fresh = false, tries = 0, retryT = 0, asked = 0, got = 0;   // fresh: 마지막 시도에서 명단을 제대로 받았는지
   async function refresh() {
     if (!enabled()) return board;
+    const n = ++asked;
+    clearTimeout(retryT);
+    let r = null, late = 0;
     try {
-      const r = await api('list');
-      if (r && r.board) { board = r.board; store.set('boardCache', board); }
-    } catch (e) { /* 연결이 안 되면 마지막으로 받은 명단을 그대로 */ }
+      r = await Promise.race([api('list'), new Promise((_, no) => { late = setTimeout(() => no(new Error('late')), LIST_WAIT * 1000); })]);
+    } catch (e) { /* 아래에서 다시 시도 */ }
+    clearTimeout(late);
+    if (r && r.board) {
+      if (n > got) { got = n; board = r.board; store.set('boardCache', board); }   // 늦게 온 옛 답이 새 명단을 덮지 않게
+      if (n === asked) { fresh = true; tries = 0; }
+    } else if (n === asked) {
+      fresh = false;
+      retryT = setTimeout(() => refresh().then(b => { hooks.onBoard && hooks.onBoard(b); if (listMode) renderList(); }), RETRY[Math.min(tries++, RETRY.length - 1)] * 1000);
+    }
     return board;
   }
 
@@ -212,7 +225,7 @@
     const all = $('conqAll').checked;
     const box = $('conqList');
     if (!enabled()) { box.innerHTML = `<p class="conq-empty">정복자 명단이 아직 연결되지 않았어요.<br>(선생님 설정이 필요해요)</p>`; $('conqFoot').textContent = ''; return; }
-    if (!board) { box.innerHTML = `<p class="conq-empty">명단을 불러오는 중…</p>`; return; }
+    if (!board || (!fresh && !q && !(board[listMode] || []).length)) { box.innerHTML = `<p class="conq-empty">명단을 불러오는 중…</p>`; $('conqFoot').textContent = ''; return; }
     const match = r => !q || r.n.includes(q);
     if (all && q) {
       const hits = [];
@@ -240,6 +253,6 @@
     $('conqPop').addEventListener('keydown', e => e.stopPropagation());
   }
 
-  window.BOARD = { init, refresh, openRegister, openList, enabled, supports, cached: () => board, stars, isMine, mine: myNicks,
+  window.BOARD = { init, refresh, openRegister, openList, enabled, supports, fresh: () => fresh, cached: () => board, stars, isMine, mine: myNicks,
     registered: key => key != null && key === lastKey };   // 이번 탈출로 이미 이름을 올렸는지
 })();
