@@ -25,8 +25,9 @@
   const listName = m => isMys(m.id) ? `${mysName(m.id)} 탈출자 명단` : `「${m.name}」 정복자 명단`;
   let board = store.get('boardCache', null);               // { mode: [{ id, n, c, t }] }
 
-  // 2층 명단은 서버를 새로 배포한 뒤부터: 받은 명단에 그 전시실 자리가 있어야 켜진다
-  const supports = id => enabled() && (test || !/^f\d/.test(id) || !!(board && board[id]));
+  // 명단에 올릴 수 있는 전시실인지. 이 기기에 저장된 명단(boardCache)으로 판단하지 않는다:
+  // 저장된 명단이 오래됐거나 새로 받지 못하면 2층 등록 창이 말없이 꺼져 이름을 올릴 수 없었다. 서버가 모르는 전시실이면 등록할 때 'bad'로 알려 준다
+  const supports = id => enabled() && modes.some(m => m.id === id);
 
   /* ---------- 서버 (진짜 / 가짜) ---------- */
   const mock = {
@@ -178,6 +179,7 @@
     try {
       const r = await api('register', { id, mode: reg.mode });
       if (r.error === 'taken') { msg.className = 'nick-msg bad'; msg.textContent = '그 닉네임은 다른 친구가 먼저 만들었어요. 다른 조합을 골라 주세요.'; reg.avail = 'taken'; renderState(); return; }
+      if (r.error === 'bad') { msg.className = 'nick-msg bad'; msg.textContent = '이 전시실 명단이 아직 준비되지 않았어요. 선생님께 알려 주세요.'; renderState(); return; }   // Apps Script를 새 버전으로 배포하지 않음
       if (!r.ok) throw new Error('fail');
       if (!isMine(id)) { const l = myNicks(); l.unshift({ id, n: r.name || N.text(N.parse(id)) }); store.set('myNicks', l.slice(0, 20)); }
       reg.done = true; lastKey = reg.key;
@@ -210,7 +212,6 @@
     const all = $('conqAll').checked;
     const box = $('conqList');
     if (!enabled()) { box.innerHTML = `<p class="conq-empty">정복자 명단이 아직 연결되지 않았어요.<br>(선생님 설정이 필요해요)</p>`; $('conqFoot').textContent = ''; return; }
-    if (board && !supports(listMode)) { box.innerHTML = `<p class="conq-empty">이 명단은 아직 준비 중이에요.</p>`; $('conqFoot').textContent = ''; return; }
     if (!board) { box.innerHTML = `<p class="conq-empty">명단을 불러오는 중…</p>`; return; }
     const match = r => !q || r.n.includes(q);
     if (all && q) {
